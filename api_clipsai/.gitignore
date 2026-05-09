@@ -1,0 +1,36 @@
+# Python environment
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.python-version
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime artifacts
+uploads/
+output/
+*.log
+
+# Local databases / caches
+*.db
+*.sqlite3
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Media and models
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.pt
+*.onnx
+
+# OS files
+.DS_Store

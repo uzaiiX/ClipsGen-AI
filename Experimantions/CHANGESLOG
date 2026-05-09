@@ -1,0 +1,10 @@
+2025-11-27
+ - Removed use of `transcription.sentences` in `experiment.py` to avoid the Clips AI 0.2.1 Sentence constructor bug and allow clip generation to continue.
+
+2025-11-27
+ - Extended `experiment.py` to export transcription JSON, create physical clip files, and resize each clip individually (with ffmpeg-powered crops) using Clips AI's resize data.
+
+2026-05-09
+ - Added `Experimantions/.gitignore` to exclude virtual environments, cache files, generated media artifacts, and model weights from version control.
+ - Added root-level repository documentation in `README.md` describing all major project folders and setup flow.
+

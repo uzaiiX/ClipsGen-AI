@@ -1,0 +1,25 @@
+# Python environment
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.python-version
+
+# Local test outputs
+output/
+*.log
+
+# Large media artifacts
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+
+# ML model weights
+*.pt
+*.onnx
+
+# OS / editor noise
+.DS_Store

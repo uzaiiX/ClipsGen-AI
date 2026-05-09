@@ -1,0 +1,19 @@
+
+# Radis start command
+brew services start redis
+
+# celery command:
+celery -A app.celery_app worker --loglevel=info
+
+# api start
+fastapi dev
+
+
+=============================
+    If you want even smoother, next safe step is:
+    max_pan_speed_px_sec = 170
+    max_pan_accel_px_sec2 = 800
+    moving_avg_window = 14
+=============================
+
+

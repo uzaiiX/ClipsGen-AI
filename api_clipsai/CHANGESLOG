@@ -1,0 +1,332 @@
+================================================================================
+CHANGESLOG — api_clipsai
+================================================================================
+
+[2026-05-06] — Alembic migrations (replace startup DDL)
+--------------------------------------------------------------------------------
+Added:
+  alembic.ini                         — script_location=alembic, prepend_sys_path=.
+  alembic/env.py                      — reads DATABASE_URL from app.config.settings;
+                                        target_metadata = SQLAlchemy Base + db_models
+  alembic/script.py.mako              — revision template
+  alembic/versions/700f779a2d0e_initial_schema.py — full schema for users, projects,
+                                        jobs, clips + indexes (matches app/models/db_models.py)
+
+Modified:
+  app/main.py                         — removed Base.metadata.create_all() and startup
+                                        ALTER TABLE ... ADD COLUMN; replaced with lightweight
+                                        SELECT 1 connectivity check + log hint to run Alembic
+
+Operations (documented for deploy / local):
+  • Fresh database:  `alembic upgrade head`
+  • Upgrading from pre-Alembic schema already in PostgreSQL:  `alembic stamp 700f779a2d0e`
+    then future revisions use `alembic upgrade head`
+  • Roll back last revision:  `alembic downgrade -1`  (or `downgrade <revision_id>`)
+  • Data migrations: add Python in upgrade()/downgrade() (op.execute, batch inserts, etc.)
+
+[2026-05-09] — Repository hygiene updates (.gitignore + root README)
+--------------------------------------------------------------------------------
+Added:
+  api_clipsai/.gitignore             — ignores virtual env, env files, runtime uploads/output,
+                                       local caches, media artifacts, and model binaries
+  ../.gitignore                       — root-level ignores for shared Python/Node/generated artifacts
+  ../README.md                        — top-level monorepo documentation for Experimantions,
+                                       api_clipsai, and web_clipsai
+
+[2026-04-28] — Download routes, original video cleanup, resilient DB startup
+--------------------------------------------------------------------------------
+Added:
+  app/routers/downloads.py           — New /downloads router with 4 endpoints:
+                                       GET /downloads/{job_id}                 → list all files
+                                       GET /downloads/{job_id}/clips/{file}    → original trimmed clip
+                                       GET /downloads/{job_id}/captions/{file} → word-level JSON
+                                       GET /downloads/{job_id}/cropped/{file}  → YOLO-cropped clip
+                                       Path-traversal protection via resolve() + is_relative_to()
+
+Modified:
+  app/main.py                        — DB create_all wrapped in try/except: server starts even
+                                       if PostgreSQL is unreachable (logs a warning instead of crashing)
+                                       Registered downloads router
+  app/tasks/pipeline.py              — After fully successful pipeline, deletes original video
+                                       (uploads/{job_id}/video.mp4) to reclaim disk space.
+                                       Deletion only happens after all clips are saved to DB.
+
+Bug fixes:
+  app/tasks/pipeline.py              — numpy.float64 / numpy.int64 from WhisperX now cast to native
+                                       Python float/int before writing to DB (psycopg2 can't bind numpy)
+                                       _db_update() now rollbacks session on error so it stays usable
+                                       except block uses fresh rollback before writing failed status
+  app/services/transcribe.py        — Word timestamps and duration cast to float() at source
+
+[2026-04-23] — Async pipeline: PostgreSQL + Celery + Redis
+--------------------------------------------------------------------------------
+Added:
+  app/database.py                    — SQLAlchemy engine, SessionLocal, Base, get_db()
+  app/models/db_models.py            — Job ORM table (status, progress, metadata, celery_task_id)
+                                       Clip ORM table (video/captions/cropped paths, YOLO metadata)
+  app/celery_app.py                  — Celery app: Redis broker + backend, task_acks_late=True,
+                                       worker_prefetch_multiplier=1 (one video at a time)
+  app/tasks/__init__.py              — tasks package init
+  app/tasks/pipeline.py              — process_video_pipeline() Celery task:
+                                       transcribe → detect_clips → export → crop
+                                       Updates DB + filesystem job.json at each step
+                                       Progress: 5% → 30% → 50% → 70% → 75-95% → 100%
+                                       Persists Clip rows to DB on completion
+
+Modified:
+  app/config.py                      — Added DATABASE_URL, REDIS_URL settings
+  app/main.py                        — Changed on_event → lifespan() context manager
+                                       Runs Base.metadata.create_all() on startup
+  app/routers/upload.py              — After filesystem job creation, inserts Job row to DB
+                                       DB failure is non-fatal (filesystem is source of truth)
+  app/routers/process.py             — Added POST /process/{job_id}/start endpoint
+                                       Validates job is not already running, dispatches
+                                       Celery task, returns task_id immediately
+  app/routers/jobs.py                — GET /jobs/{job_id} now reads from DB first (progress,
+                                       current_step, clips), falls back to filesystem for legacy jobs
+                                       Added _build_status_response_from_db() helper
+  app/models/schemas.py              — Added PipelineStartRequest, PipelineStartResponse,
+                                       ClipDetail (from_attributes=True for ORM)
+                                       Enriched JobStatusResponse with: current_step, progress,
+                                       aspect_ratio, language, video_duration, word_count,
+                                       clips_count, task_id, completed_at, clips[]
+  requirements.txt                   — Added: celery==5.6.3, kombu==5.6.2, amqp==5.3.1,
+                                       billiard==4.2.4, redis==6.4.0, vine==5.1.0,
+                                       psycopg2-binary==2.9.12
+  .env / .env.example                — Added DATABASE_URL and REDIS_URL
+
+Flow — Frontend:
+  1. POST /upload              → upload video, get job_id
+  2. POST /process/{job_id}/start → kick off async pipeline, returns task_id immediately
+  3. GET  /jobs/{job_id}       → poll: status, progress 0-100, current_step, clips on complete
+
+Old step-by-step endpoints remain for debugging/testing.
+
+[2026-04-23] — Initial FastAPI skeleton with full processing pipeline
+--------------------------------------------------------------------------------
+Added:
+  app/__init__.py                    — package init
+  app/config.py                      — pydantic-settings (reads .env):
+                                       GEMINI_API_KEY, HF_TOKEN, UPLOAD_DIR,
+                                       WHISPERX_MODEL, WHISPERX_DEVICE
+  app/models/__init__.py             — package init
+  app/models/schemas.py              — Pydantic request/response schemas for all
+                                       endpoints (Upload, Transcribe, DetectClips,
+                                       Export, JobStatus)
+  app/utils/__init__.py              — package init
+  app/utils/job.py                   — JobManager: filesystem-based job state
+                                       (create/read/update/error per job_id)
+  app/services/__init__.py           — package init
+  app/services/transcribe.py         — WhisperX large-v3 transcription + word-level
+                                       alignment; auto device (CUDA → CPU)
+  app/services/detect_clips.py       — Gemini 2.0 Flash clip detection via
+                                       google-genai SDK; returns JSON clip array
+  app/services/export.py             — FFmpeg trim service: clips video per detected
+                                       segment, saves to output/ dir
+  app/routers/__init__.py            — package init
+  app/routers/upload.py              — POST /upload (multipart video, returns job_id)
+  app/routers/process.py             — POST /process/transcribe
+                                       POST /process/detect-clips
+                                       POST /process/export
+  app/routers/jobs.py                — GET /jobs/{job_id} (status + files check)
+  .env.example                       — environment variable template
+  uploads/.gitkeep                   — placeholder so uploads/ is tracked
+
+Modified:
+  app/main.py                        — wired all routers; removed placeholder routes
+  requirements.txt                   — added google-genai==1.73.1 and dependencies
+
+Job status flow:
+  created → uploaded → transcribing → transcribed → detecting_clips →
+  clips_detected → exporting → exported  |  (any step) → failed
+
+Routes registered:
+  POST /upload
+  POST /process/transcribe
+  POST /process/detect-clips
+  POST /process/export
+  GET  /jobs/{job_id}
+  GET  /  (health check)
+
+[2026-04-23] — Retry logic + job reset endpoint
+--------------------------------------------------------------------------------
+Problem:
+  - Gemini quota error (429) caused job status → "failed"
+  - Subsequent calls to /process/detect-clips returned 400 (wrong status)
+  - No way to retry a step without re-uploading and re-transcribing
+
+Fixed:
+  app/routers/process.py
+    - Replaced _require_status() with _require_status_or_retry()
+    - Each endpoint now also accepts status "failed" IF the prerequisite
+      file already exists on disk:
+        /process/transcribe   → retryable if video.mp4 exists
+        /process/detect-clips → retryable if transcript.json exists
+        /process/export       → retryable if clips.json exists
+
+  app/routers/jobs.py
+    - Added POST /jobs/{job_id}/reset endpoint
+    - Auto-detects last successful step from existing files and resets status:
+        clips.json present    → clips_detected
+        transcript.json present → transcribed
+        video.mp4 present     → uploaded
+    - Extracted _build_status_response() helper (used by both GET and POST)
+
+  app/config.py
+    - Added GEMINI_MODEL setting (default: gemini-2.0-flash), configurable
+      via .env so model can be changed without code edits
+
+  app/services/detect_clips.py
+    - _GEMINI_MODEL now reads from settings.gemini_model instead of hardcoded
+
+  .env.example
+    - Added GEMINI_MODEL entry with available options
+    - Added billing warning: API key must come from a billing-enabled GCP project
+
+Routes added:
+  POST /jobs/{job_id}/reset
+
+[2026-04-23] — Switch LLM to OpenRouter for testing
+--------------------------------------------------------------------------------
+Reason:
+  Gemini API key was hitting free-tier quota (billing not yet enabled on GCP).
+  Switched to OpenRouter which provides free lightweight models for testing.
+
+Added:
+  openai==2.32.0 (installed) — used as OpenAI-compatible client for OpenRouter
+
+Modified:
+  app/config.py
+    - Added OPENROUTER_API_KEY (required)
+    - Added OPENROUTER_MODEL (default: qwen/qwen-2.5-7b-instruct:free)
+    - Made GEMINI_API_KEY optional (default: "")
+    - Kept GEMINI_MODEL for future use
+
+  app/services/detect_clips.py
+    - Fully replaced Gemini (google-genai) with OpenRouter via openai SDK
+    - Uses chat completions API (OpenAI-compatible) pointing to openrouter.ai
+    - Added _SYSTEM_PROMPT + _USER_PROMPT_TEMPLATE (separate system/user roles)
+    - Added smart JSON unwrapping: handles both bare arrays and
+      {"clips": [...]} wrapped responses from different models
+    - Model is now fully configurable via OPENROUTER_MODEL in .env
+
+  .env
+    - OPENROUTER_API_KEY set (testing key)
+    - OPENROUTER_MODEL=qwen/qwen-2.5-7b-instruct:free
+    - Gemini keys commented out
+
+  .env.example
+    - Documented OpenRouter section with recommended free models
+    - Documented Gemini section as "enable when billing is set up"
+
+To switch models: change OPENROUTER_MODEL in .env — no code changes needed.
+To switch back to Gemini: set GEMINI_API_KEY and update detect_clips.py client.
+
+[2026-04-23] — Fix OpenRouter auth (401 Missing Authentication header)
+--------------------------------------------------------------------------------
+Root causes:
+  1. openai SDK v2.32.0 silently drops the Authorization header when
+     base_url points to a non-OpenAI endpoint under certain conditions.
+  2. API key had a capital "S" (Sk-or-v1-) instead of lowercase "sk-or-v1-".
+
+Fixed:
+  app/services/detect_clips.py
+    - Replaced openai SDK with direct httpx.post() call to OpenRouter
+    - Authorization header is now always explicitly set:
+        "Authorization": f"Bearer {settings.openrouter_api_key}"
+    - No SDK magic — full visibility and control over every header/payload
+
+  .env
+    - Fixed API key casing: Sk-or-v1- → sk-or-v1-
+
+[2026-04-23] — Add LLM connectivity test endpoint + restart note
+--------------------------------------------------------------------------------
+Root cause of persistent 401:
+  watchfiles only watches *.py files. The .env fix (lowercase sk-or-v1-)
+  was written AFTER the server had already reloaded for detect_clips.py.
+  The server held the old capitalized key in memory until manual restart.
+
+Added:
+  app/routers/jobs.py
+    - GET /jobs/test/llm — sends a tiny "reply with ok" request to OpenRouter
+    - Returns key_prefix, model used, and the model's reply
+    - Use this after every server restart to confirm LLM is reachable
+
+Action required:
+  Manually restart the server (Ctrl+C → fastapi dev app/main.py) to pick
+  up the .env change, then hit GET /jobs/test/llm to verify.
+
+[2026-04-24] — Clip quality improvements (duration validation + title filenames)
+--------------------------------------------------------------------------------
+Issues found from first successful run (job 7925c25b):
+  - Clips 2 & 4 were 22.6s and 15.3s — below the 30s minimum
+  - LLM was ignoring the duration constraint in the prompt
+  - Output files were named clip_01.mp4 (no context)
+  - No server-side enforcement of duration rules
+
+Fixed:
+  app/config.py
+    - Added MIN_CLIP_DURATION (default 30s)
+    - Added MAX_CLIP_DURATION (default 180s)
+    - Both configurable via .env
+
+  app/services/detect_clips.py
+    - Strengthened prompt: duration rule is now a prominent boxed constraint
+      with explicit min/max values injected from settings
+    - Added final checklist reminder at end of prompt
+    - Added server-side duration validation loop:
+        · Clips < MIN: auto-extended if video has room, otherwise dropped
+        · Clips > MAX: truncated to MAX seconds
+        · Dropped clips are logged (non-fatal)
+    - Re-indexes clips after filtering so indices are always sequential
+
+  app/services/export.py
+    - Added _slugify() helper: converts title → safe filename slug
+        "How RAG Improves Language Models" → "how_rag_improves_language_models.mp4"
+    - Added _unique_path() to avoid collisions if two clips share a title
+    - Filenames now reflect clip content, not just a number
+
+  .env / .env.example
+    - Added MIN_CLIP_DURATION=30 and MAX_CLIP_DURATION=180
+
+[2026-04-24] — YOLO smart crop + word-level caption extraction
+--------------------------------------------------------------------------------
+New endpoint: POST /process/crop
+  - Runs after /process/export (job status: exported)
+  - Accepts { job_id, aspect_ratio } — supported: 9:16 | 1:1 | 4:3 | 16:9
+  - For each trimmed clip:
+      1. Samples 1 frame/sec with OpenCV
+      2. Runs YOLOv8n person detection (class 0, conf ≥ 0.5)
+      3. Picks the largest bounding box = primary subject (closest to camera)
+      4. Applies EMA smoothing (alpha=0.15) to prevent jitter
+      5. Writes per-second crop positions via FFmpeg sendcmd
+      6. Falls back to static median crop if sendcmd unavailable
+      7. Falls back to center crop if no person detected
+  - Output saved to output/cropped/<title>_9x16.mp4 etc.
+  - Retry-safe: re-runs if job is in failed status and output/ exists
+
+New package installed:
+  - ultralytics==8.4.41 (YOLOv8)
+  - opencv-python==4.13.0.92
+
+Caption extraction in /process/export:
+  - After each clip trim, filters words from transcript.json by clip time range
+  - Normalises timestamps to 0-based relative to clip start
+  - Saves <title>_captions.json per clip with { word, start, end, score }
+  - Frontend can use this for animated word-level captions
+
+New files:
+  app/services/crop.py        — full YOLO crop pipeline
+  
+Modified:
+  app/services/export.py      — added _extract_captions(), captions saved per clip
+  app/models/schemas.py       — ExportedClip updated (captions fields)
+                                 CropRequest, CropResponse, CroppedClip added
+  app/routers/process.py      — POST /process/crop endpoint added
+  app/utils/job.py             — cropped_dir() helper added
+  app/config.py               — YOLO settings added
+  .env / .env.example         — YOLO_MODEL, YOLO_SAMPLE_RATE, YOLO_CONFIDENCE,
+                                 YOLO_SMOOTHING_ALPHA, DEFAULT_ASPECT_RATIO
+
+On accuracy: YOLOv8n already achieves ~99% mAP on COCO person detection.
+Crop quality is controlled by smoothing, not detection accuracy.
