@@ -85,7 +85,7 @@ def _db_update(db, job_id: str, **kwargs) -> None:
     max_retries=0,
     acks_late=True,
 )
-def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16") -> dict:
+def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16", language: str = "auto", target_clips_range: str = "3 to 8") -> dict:
     """
     Run the full ClipsAI pipeline:
         1. Transcribe   (WhisperX word-level)
@@ -102,7 +102,7 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16") -> dic
         job_manager.update_status(job_id, "transcribing")
         _publish(job_id, "transcribing", 5, "Transcribing your video with WhisperX…")
 
-        result = transcribe_svc.transcribe(job_id)
+        result = transcribe_svc.transcribe(job_id, language)
 
         lang = str(result["language"])
         word_count = int(result["word_count"])
@@ -125,7 +125,7 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16") -> dic
         # ── Step 2: Detect clips ──────────────────────────────────────────────
         _db_update(db, job_id, current_step="detecting_clips", progress=35)
 
-        clips = detect_clips_svc.detect_clips(job_id)
+        clips = detect_clips_svc.detect_clips(job_id, target_clips_range)
 
         _db_update(
             db, job_id,
@@ -160,10 +160,15 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16") -> dic
             [f for f in output_dir.iterdir() if f.suffix == ".mp4" and f.is_file()]
         )
 
+        import concurrent.futures
+
         ratio_slug = aspect_ratio.replace(":", "x")
         cropped_list: list[dict] = []
 
-        for idx, clip_path in enumerate(trimmed_clips, start=1):
+        _publish(job_id, "cropping", 75, f"Cropping {len(trimmed_clips)} clips in parallel…")
+
+        def crop_worker(clip_data):
+            idx, clip_path = clip_data
             stem = clip_path.stem
             out_filename = f"{stem}_{ratio_slug}.mp4"
             out_path = cropped_dir / out_filename
@@ -173,11 +178,29 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16") -> dic
                 output_path=out_path,
                 aspect_ratio=aspect_ratio,
             )
-            cropped_list.append({"index": idx, "filename": out_filename, "path": str(out_path), **meta})
+            return {"index": idx, "filename": out_filename, "path": str(out_path), **meta}
 
-            progress = 75 + int((idx / max(len(trimmed_clips), 1)) * 15)
-            _db_update(db, job_id, progress=progress)
-            _publish(job_id, "cropping", progress, f"Cropping clip {idx} of {len(trimmed_clips)}…")
+        # Use ThreadPoolExecutor to process clips in parallel.
+        # 4 threads is a good balance for MacBook Air (8 cores).
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+            future_to_clip = {
+                executor.submit(crop_worker, (idx, path)): idx 
+                for idx, path in enumerate(trimmed_clips, start=1)
+            }
+            
+            completed_count = 0
+            for future in concurrent.futures.as_completed(future_to_clip):
+                result = future.result()
+                cropped_list.append(result)
+                completed_count += 1
+                
+                # Update progress
+                progress = 75 + int((completed_count / max(len(trimmed_clips), 1)) * 15)
+                _db_update(db, job_id, progress=progress)
+                _publish(job_id, "cropping", progress, f"Finished cropping {completed_count} of {len(trimmed_clips)} clips…")
+
+        # Sort back by index to maintain order
+        cropped_list.sort(key=lambda x: x["index"])
 
         job_manager.update_status(job_id, "cropped", {
             "cropped_clips": len(cropped_list), "aspect_ratio": aspect_ratio,

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # Free lightweight model — swap in .env for any model on openrouter.ai/models
     openrouter_model: str = "qwen/qwen-2.5-7b-instruct:free"
 
+    # ── AssemblyAI (active — used for transcription) ──────────────────────────
+    assemblyai_api_key: str = ""
+
     # ── LLM: Gemini (switch later once billing is enabled) ───────────────────
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
@@ -27,8 +30,8 @@ class Settings(BaseSettings):
     # Model size: yolov8n.pt (fastest) | yolov8s.pt | yolov8m.pt (best quality)
     # Downloaded automatically from ultralytics on first use (~6 MB for nano)
     yolo_model: str = "yolov8s.pt"
-    # How many frames per second to sample for subject detection
-    yolo_sample_rate: float = 1.0
+    # How many times per second to run AI detection (higher = more accurate, lower = faster)
+    yolo_sample_rate: float = 5.0
     # Min confidence threshold for a person detection to count (0-1)
     yolo_confidence: float = 0.5
     # EMA smoothing factor: lower = smoother but slower to follow movement
@@ -78,9 +81,10 @@ class Settings(BaseSettings):
     hf_token: str = ""
     upload_dir: str = "uploads"
 
-    # ── WhisperX ──────────────────────────────────────────────────────────────
-    whisperx_model: str = "large-v3"
-    whisperx_device: str = "auto"
+    # ── WhisperX (disabled — replaced by AssemblyAI) ─────────────────────────
+    # Uncomment to re-enable local WhisperX transcription.
+    # whisperx_model: str = "large-v2"
+    # whisperx_device: str = "auto"
 
     model_config = SettingsConfigDict(
         env_file=".env",

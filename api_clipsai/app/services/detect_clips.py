@@ -38,7 +38,7 @@ STRICT DURATION RULE — THIS IS NON-NEGOTIABLE:
   Any clip outside this range is INVALID. Do not return invalid clips.
 ═══════════════════════════════════════════════
 
-Your task: identify 3 to 8 of the most engaging, viral-worthy moments.
+Your task: identify {target_clips_range} of the most engaging, viral-worthy moments.
 
 Good clip selection criteria:
 - Compelling stories or personal anecdotes with a clear start and end
@@ -47,6 +47,11 @@ Good clip selection criteria:
 - Concrete actionable advice or step-by-step tips
 - Funny or entertaining exchanges
 - Strong hooks or memorable quotable lines
+
+CRITICAL CONTEXT & COMPLETENESS RULE:
+- The clip MUST form a complete thought and make sense on its own.
+- It MUST NOT end mid-sentence or mid-topic. Make sure the start_time and end_time capture the full context of the speaker's point.
+- The `reason` field should explain why this specific cut is engaging AND why this specific end_time was chosen to complete the context.
 
 TRANSCRIPT:
 {transcript_text}
@@ -57,19 +62,21 @@ Return ONLY a JSON array using this exact schema — no other text:
     "start_time": <float — seconds from transcript>,
     "end_time":   <float — seconds from transcript>,
     "title":      "<3 to 6 word descriptive title>",
-    "reason":     "<one sentence: why is this clip engaging or viral-worthy>"
+    "reason":     "<why is this clip engaging AND how does this cut preserve the full context>"
   }}
 ]
 
 Final checklist before responding:
+✓ Between {target_clips_range} clips are identified
 ✓ Every clip duration is between {min_dur:.0f}s and {max_dur:.0f}s
 ✓ No clips overlap
+✓ Every clip ends on a completed thought/sentence, not cut off
 ✓ Timestamps exist in the transcript
 ✓ Output is a bare JSON array, nothing else\
 """
 
 
-def detect_clips(job_id: str) -> list[dict[str, Any]]:
+def detect_clips(job_id: str, target_clips_range: str = "3 to 8") -> list[dict[str, Any]]:
     """
     Call the configured OpenRouter model to detect interesting clips.
 
@@ -127,6 +134,7 @@ def detect_clips(job_id: str) -> list[dict[str, Any]]:
                     video_duration=video_duration,
                     min_dur=min_dur,
                     max_dur=max_dur,
+                    target_clips_range=target_clips_range,
                 ),
             },
         ],

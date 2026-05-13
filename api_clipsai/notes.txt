@@ -17,3 +17,23 @@ fastapi dev
 =============================
 
 
+
+===========================
+✅ Done — AssemblyAI is now in production
+Files changed
+File	Change
+app/services/transcribe.py	Rewritten — WhisperX code preserved in a commented block at the top; AssemblyAI logic replaces it. Public function transcribe(job_id, language) signature and output schema are 100% identical — nothing downstream breaks.
+app/config.py	Added assemblyai_api_key setting; WhisperX fields commented out
+.env	Added ASSEMBLYAI_API_KEY=e7f57bb7...; WhisperX vars commented out
+requirements.txt	Added assemblyai>=0.64.2; whisperx git dep commented out
+To roll back to WhisperX anytime
+Uncomment the WhisperX block at the top of transcribe.py
+Uncomment whisperx_model / whisperx_device in config.py and .env
+Uncomment the whisperx line in requirements.txt and pip install -r requirements.txt
+=============================
+
+
+============================
+ # Use 'mps' device for hardware acceleration on Mac
+line 318: result = model.track(frame, persist=True, classes=0, verbose=False, device='mps')[0]
+============================

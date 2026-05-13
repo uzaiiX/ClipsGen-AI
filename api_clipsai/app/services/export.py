@@ -4,6 +4,8 @@ FFmpeg export service.
 Reads clips.json and trims the original video into individual mp4 files
 under the job's output/ directory.
 
+Trims using stream copy (-c:v copy) for instantaneous clipping.
+
 Also extracts word-level captions for each clip from transcript.json,
 normalising timestamps to be relative to each clip's start time.
 Captions are saved alongside the video as <title>_captions.json.
@@ -150,11 +152,8 @@ def export_clips(job_id: str) -> list[dict[str, Any]]:
             "-ss", f"{start:.3f}",
             "-to", f"{end:.3f}",
             "-i", str(video_path),
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "18",
-            "-c:a", "aac",
-            "-b:a", "192k",
+            "-c:v", "copy",
+            "-c:a", "copy",
             str(output_path),
         ]
         _run_ffmpeg(command)

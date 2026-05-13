@@ -1,0 +1,2179 @@
+{
+  "language": "en",
+  "text": "When I was 17, I read a quote that went something like. If you live each day as if it was your last, someday you'll most certainly be right. It made an impression on me. And since then. For the past 33 years, I have looked in the mirror every morning and asked myself, if today were the last day of my life, would I want to do what I am about to do today? And whenever the answer has been no for too many days in a row, I know I need to change something. Remembering that I'll be dead soon is the most important tool I've ever encountered to help me make the big choices in life. Because almost everything, all external expectations, all pride, all fear of embarrassment or failure, these things just fall away in the face of death, leaving only what is truly important. Remembering that you are going to die is the best way I know to. To avoid the trap of thinking you have something to lose. You are already naked. There is no reason not to follow your heart. No one wants to die. Even people who want to go to heaven don't want to die to get there. And yet, death is the destination we all share. No one has ever escaped it. And that is as it should be. Because death is very likely the single best invention of life. It's life's change agent. It clears out the old to make way for the new. Right now, the new is you. But someday, not too long from now, you will gradually become the old and be cleared away. Sorry to be so dramatic, but it's quite true. Your time is limited, so don't waste it living someone else's life. Don't be trapped by dogma which is living with the results of other people's thinking. Don't let the noise of others opinions drown out your own inner voice. And most important, have the courage to follow your heart and intuition.",
+  "duration": 118.66,
+  "word_count": 339,
+  "words": [
+    {
+      "word": "When",
+      "start": 0.16,
+      "end": 0.28,
+      "score": 0.9995
+    },
+    {
+      "word": "I",
+      "start": 0.28,
+      "end": 0.4,
+      "score": 0.9995
+    },
+    {
+      "word": "was",
+      "start": 0.4,
+      "end": 0.56,
+      "score": 0.9995
+    },
+    {
+      "word": "17,",
+      "start": 0.56,
+      "end": 0.88,
+      "score": 1.0
+    },
+    {
+      "word": "I",
+      "start": 1.2,
+      "end": 1.48,
+      "score": 1.0
+    },
+    {
+      "word": "read",
+      "start": 1.48,
+      "end": 1.64,
+      "score": 1.0
+    },
+    {
+      "word": "a",
+      "start": 1.64,
+      "end": 1.76,
+      "score": 0.9995
+    },
+    {
+      "word": "quote",
+      "start": 1.76,
+      "end": 2.0,
+      "score": 0.9823
+    },
+    {
+      "word": "that",
+      "start": 2.0,
+      "end": 2.2,
+      "score": 0.9995
+    },
+    {
+      "word": "went",
+      "start": 2.2,
+      "end": 2.4,
+      "score": 0.9946
+    },
+    {
+      "word": "something",
+      "start": 2.4,
+      "end": 2.72,
+      "score": 0.9912
+    },
+    {
+      "word": "like.",
+      "start": 2.96,
+      "end": 3.36,
+      "score": 0.8174
+    },
+    {
+      "word": "If",
+      "start": 3.84,
+      "end": 4.12,
+      "score": 0.9985
+    },
+    {
+      "word": "you",
+      "start": 4.12,
+      "end": 4.28,
+      "score": 0.9995
+    },
+    {
+      "word": "live",
+      "start": 4.28,
+      "end": 4.48,
+      "score": 0.9995
+    },
+    {
+      "word": "each",
+      "start": 4.48,
+      "end": 4.76,
+      "score": 0.9995
+    },
+    {
+      "word": "day",
+      "start": 4.76,
+      "end": 5.08,
+      "score": 0.9995
+    },
+    {
+      "word": "as",
+      "start": 5.08,
+      "end": 5.32,
+      "score": 0.9995
+    },
+    {
+      "word": "if",
+      "start": 5.32,
+      "end": 5.44,
+      "score": 0.998
+    },
+    {
+      "word": "it",
+      "start": 5.44,
+      "end": 5.56,
+      "score": 0.9976
+    },
+    {
+      "word": "was",
+      "start": 5.56,
+      "end": 5.72,
+      "score": 0.9961
+    },
+    {
+      "word": "your",
+      "start": 5.72,
+      "end": 5.92,
+      "score": 0.999
+    },
+    {
+      "word": "last,",
+      "start": 5.92,
+      "end": 6.24,
+      "score": 1.0
+    },
+    {
+      "word": "someday",
+      "start": 6.56,
+      "end": 7.0,
+      "score": 0.9849
+    },
+    {
+      "word": "you'll",
+      "start": 7.0,
+      "end": 7.28,
+      "score": 0.8571
+    },
+    {
+      "word": "most",
+      "start": 7.28,
+      "end": 7.48,
+      "score": 0.9976
+    },
+    {
+      "word": "certainly",
+      "start": 7.48,
+      "end": 8.0,
+      "score": 0.9998
+    },
+    {
+      "word": "be",
+      "start": 8.0,
+      "end": 8.28,
+      "score": 1.0
+    },
+    {
+      "word": "right.",
+      "start": 8.28,
+      "end": 8.56,
+      "score": 0.9966
+    },
+    {
+      "word": "It",
+      "start": 9.92,
+      "end": 10.2,
+      "score": 0.9995
+    },
+    {
+      "word": "made",
+      "start": 10.2,
+      "end": 10.4,
+      "score": 1.0
+    },
+    {
+      "word": "an",
+      "start": 10.4,
+      "end": 10.6,
+      "score": 0.999
+    },
+    {
+      "word": "impression",
+      "start": 10.6,
+      "end": 11.0,
+      "score": 0.9998
+    },
+    {
+      "word": "on",
+      "start": 11.0,
+      "end": 11.2,
+      "score": 0.9995
+    },
+    {
+      "word": "me.",
+      "start": 11.2,
+      "end": 11.52,
+      "score": 0.9995
+    },
+    {
+      "word": "And",
+      "start": 11.6,
+      "end": 12.0,
+      "score": 0.5923
+    },
+    {
+      "word": "since",
+      "start": 12.0,
+      "end": 12.32,
+      "score": 0.9995
+    },
+    {
+      "word": "then.",
+      "start": 12.32,
+      "end": 12.64,
+      "score": 0.9995
+    },
+    {
+      "word": "For",
+      "start": 12.64,
+      "end": 12.92,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 12.92,
+      "end": 13.08,
+      "score": 0.9995
+    },
+    {
+      "word": "past",
+      "start": 13.08,
+      "end": 13.32,
+      "score": 0.9985
+    },
+    {
+      "word": "33",
+      "start": 13.32,
+      "end": 13.88,
+      "score": 0.9995
+    },
+    {
+      "word": "years,",
+      "start": 13.88,
+      "end": 14.24,
+      "score": 0.999
+    },
+    {
+      "word": "I",
+      "start": 14.48,
+      "end": 14.76,
+      "score": 0.9995
+    },
+    {
+      "word": "have",
+      "start": 14.76,
+      "end": 14.92,
+      "score": 0.5327
+    },
+    {
+      "word": "looked",
+      "start": 14.92,
+      "end": 15.12,
+      "score": 1.0
+    },
+    {
+      "word": "in",
+      "start": 15.12,
+      "end": 15.2,
+      "score": 0.9976
+    },
+    {
+      "word": "the",
+      "start": 15.2,
+      "end": 15.32,
+      "score": 0.9971
+    },
+    {
+      "word": "mirror",
+      "start": 15.32,
+      "end": 15.64,
+      "score": 1.0
+    },
+    {
+      "word": "every",
+      "start": 15.64,
+      "end": 15.84,
+      "score": 0.999
+    },
+    {
+      "word": "morning",
+      "start": 15.84,
+      "end": 16.119,
+      "score": 1.0
+    },
+    {
+      "word": "and",
+      "start": 16.119,
+      "end": 16.36,
+      "score": 0.999
+    },
+    {
+      "word": "asked",
+      "start": 16.36,
+      "end": 16.6,
+      "score": 0.9829
+    },
+    {
+      "word": "myself,",
+      "start": 16.6,
+      "end": 17.12,
+      "score": 0.9258
+    },
+    {
+      "word": "if",
+      "start": 17.36,
+      "end": 17.68,
+      "score": 0.999
+    },
+    {
+      "word": "today",
+      "start": 17.68,
+      "end": 18.0,
+      "score": 0.9995
+    },
+    {
+      "word": "were",
+      "start": 18.0,
+      "end": 18.28,
+      "score": 0.9937
+    },
+    {
+      "word": "the",
+      "start": 18.28,
+      "end": 18.44,
+      "score": 0.999
+    },
+    {
+      "word": "last",
+      "start": 18.44,
+      "end": 18.64,
+      "score": 1.0
+    },
+    {
+      "word": "day",
+      "start": 18.64,
+      "end": 18.84,
+      "score": 0.998
+    },
+    {
+      "word": "of",
+      "start": 18.84,
+      "end": 19.0,
+      "score": 0.9946
+    },
+    {
+      "word": "my",
+      "start": 19.0,
+      "end": 19.2,
+      "score": 0.999
+    },
+    {
+      "word": "life,",
+      "start": 19.2,
+      "end": 19.52,
+      "score": 1.0
+    },
+    {
+      "word": "would",
+      "start": 19.76,
+      "end": 20.04,
+      "score": 0.9814
+    },
+    {
+      "word": "I",
+      "start": 20.04,
+      "end": 20.2,
+      "score": 0.9995
+    },
+    {
+      "word": "want",
+      "start": 20.2,
+      "end": 20.36,
+      "score": 0.9146
+    },
+    {
+      "word": "to",
+      "start": 20.36,
+      "end": 20.52,
+      "score": 0.9985
+    },
+    {
+      "word": "do",
+      "start": 20.52,
+      "end": 20.76,
+      "score": 0.9985
+    },
+    {
+      "word": "what",
+      "start": 20.76,
+      "end": 21.0,
+      "score": 0.9995
+    },
+    {
+      "word": "I",
+      "start": 21.0,
+      "end": 21.16,
+      "score": 0.999
+    },
+    {
+      "word": "am",
+      "start": 21.16,
+      "end": 21.36,
+      "score": 0.9805
+    },
+    {
+      "word": "about",
+      "start": 21.36,
+      "end": 21.64,
+      "score": 0.9995
+    },
+    {
+      "word": "to",
+      "start": 21.64,
+      "end": 21.88,
+      "score": 0.9985
+    },
+    {
+      "word": "do",
+      "start": 21.88,
+      "end": 22.12,
+      "score": 0.9961
+    },
+    {
+      "word": "today?",
+      "start": 22.12,
+      "end": 22.48,
+      "score": 0.9995
+    },
+    {
+      "word": "And",
+      "start": 23.28,
+      "end": 23.56,
+      "score": 0.9795
+    },
+    {
+      "word": "whenever",
+      "start": 23.56,
+      "end": 23.96,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 23.96,
+      "end": 24.16,
+      "score": 0.9995
+    },
+    {
+      "word": "answer",
+      "start": 24.16,
+      "end": 24.36,
+      "score": 0.8639
+    },
+    {
+      "word": "has",
+      "start": 24.36,
+      "end": 24.52,
+      "score": 0.9834
+    },
+    {
+      "word": "been",
+      "start": 24.52,
+      "end": 24.72,
+      "score": 0.999
+    },
+    {
+      "word": "no",
+      "start": 24.72,
+      "end": 25.0,
+      "score": 0.999
+    },
+    {
+      "word": "for",
+      "start": 25.0,
+      "end": 25.28,
+      "score": 0.9976
+    },
+    {
+      "word": "too",
+      "start": 25.28,
+      "end": 25.48,
+      "score": 0.998
+    },
+    {
+      "word": "many",
+      "start": 25.48,
+      "end": 25.68,
+      "score": 1.0
+    },
+    {
+      "word": "days",
+      "start": 25.68,
+      "end": 25.92,
+      "score": 0.999
+    },
+    {
+      "word": "in",
+      "start": 25.92,
+      "end": 26.12,
+      "score": 0.9995
+    },
+    {
+      "word": "a",
+      "start": 26.12,
+      "end": 26.24,
+      "score": 0.999
+    },
+    {
+      "word": "row,",
+      "start": 26.24,
+      "end": 26.56,
+      "score": 0.9995
+    },
+    {
+      "word": "I",
+      "start": 27.05,
+      "end": 27.17,
+      "score": 0.9399
+    },
+    {
+      "word": "know",
+      "start": 27.17,
+      "end": 27.33,
+      "score": 0.999
+    },
+    {
+      "word": "I",
+      "start": 27.33,
+      "end": 27.49,
+      "score": 0.9976
+    },
+    {
+      "word": "need",
+      "start": 27.49,
+      "end": 27.65,
+      "score": 0.9995
+    },
+    {
+      "word": "to",
+      "start": 27.65,
+      "end": 27.81,
+      "score": 0.9995
+    },
+    {
+      "word": "change",
+      "start": 27.81,
+      "end": 28.05,
+      "score": 0.9995
+    },
+    {
+      "word": "something.",
+      "start": 28.05,
+      "end": 28.41,
+      "score": 0.9995
+    },
+    {
+      "word": "Remembering",
+      "start": 29.61,
+      "end": 30.21,
+      "score": 0.9995
+    },
+    {
+      "word": "that",
+      "start": 30.21,
+      "end": 30.41,
+      "score": 0.999
+    },
+    {
+      "word": "I'll",
+      "start": 30.41,
+      "end": 30.69,
+      "score": 0.9479
+    },
+    {
+      "word": "be",
+      "start": 30.69,
+      "end": 30.89,
+      "score": 0.9995
+    },
+    {
+      "word": "dead",
+      "start": 30.89,
+      "end": 31.29,
+      "score": 0.9998
+    },
+    {
+      "word": "soon",
+      "start": 31.29,
+      "end": 31.69,
+      "score": 0.9995
+    },
+    {
+      "word": "is",
+      "start": 31.77,
+      "end": 32.09,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 32.09,
+      "end": 32.29,
+      "score": 0.9995
+    },
+    {
+      "word": "most",
+      "start": 32.29,
+      "end": 32.49,
+      "score": 0.9995
+    },
+    {
+      "word": "important",
+      "start": 32.49,
+      "end": 32.81,
+      "score": 0.999
+    },
+    {
+      "word": "tool",
+      "start": 32.81,
+      "end": 33.17,
+      "score": 0.9995
+    },
+    {
+      "word": "I've",
+      "start": 33.17,
+      "end": 33.49,
+      "score": 0.9888
+    },
+    {
+      "word": "ever",
+      "start": 33.49,
+      "end": 33.65,
+      "score": 0.998
+    },
+    {
+      "word": "encountered",
+      "start": 33.65,
+      "end": 34.09,
+      "score": 0.9772
+    },
+    {
+      "word": "to",
+      "start": 34.09,
+      "end": 34.29,
+      "score": 0.9985
+    },
+    {
+      "word": "help",
+      "start": 34.29,
+      "end": 34.45,
+      "score": 0.9995
+    },
+    {
+      "word": "me",
+      "start": 34.45,
+      "end": 34.61,
+      "score": 0.9966
+    },
+    {
+      "word": "make",
+      "start": 34.61,
+      "end": 34.81,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 34.81,
+      "end": 35.01,
+      "score": 0.9976
+    },
+    {
+      "word": "big",
+      "start": 35.01,
+      "end": 35.17,
+      "score": 0.9995
+    },
+    {
+      "word": "choices",
+      "start": 35.17,
+      "end": 35.57,
+      "score": 0.9995
+    },
+    {
+      "word": "in",
+      "start": 35.57,
+      "end": 35.77,
+      "score": 0.999
+    },
+    {
+      "word": "life.",
+      "start": 35.77,
+      "end": 36.09,
+      "score": 0.9995
+    },
+    {
+      "word": "Because",
+      "start": 36.97,
+      "end": 37.33,
+      "score": 0.9668
+    },
+    {
+      "word": "almost",
+      "start": 37.33,
+      "end": 37.69,
+      "score": 0.999
+    },
+    {
+      "word": "everything,",
+      "start": 37.77,
+      "end": 38.17,
+      "score": 0.9805
+    },
+    {
+      "word": "all",
+      "start": 38.89,
+      "end": 39.21,
+      "score": 0.9995
+    },
+    {
+      "word": "external",
+      "start": 39.21,
+      "end": 39.77,
+      "score": 0.9997
+    },
+    {
+      "word": "expectations,",
+      "start": 39.77,
+      "end": 40.49,
+      "score": 0.9998
+    },
+    {
+      "word": "all",
+      "start": 40.65,
+      "end": 41.01,
+      "score": 0.9736
+    },
+    {
+      "word": "pride,",
+      "start": 41.01,
+      "end": 41.53,
+      "score": 0.9995
+    },
+    {
+      "word": "all",
+      "start": 41.77,
+      "end": 42.05,
+      "score": 0.9854
+    },
+    {
+      "word": "fear",
+      "start": 42.05,
+      "end": 42.29,
+      "score": 0.9993
+    },
+    {
+      "word": "of",
+      "start": 42.29,
+      "end": 42.41,
+      "score": 0.9966
+    },
+    {
+      "word": "embarrassment",
+      "start": 42.41,
+      "end": 43.009,
+      "score": 0.9893
+    },
+    {
+      "word": "or",
+      "start": 43.009,
+      "end": 43.17,
+      "score": 0.9917
+    },
+    {
+      "word": "failure,",
+      "start": 43.17,
+      "end": 43.61,
+      "score": 0.9983
+    },
+    {
+      "word": "these",
+      "start": 43.85,
+      "end": 44.21,
+      "score": 0.9961
+    },
+    {
+      "word": "things",
+      "start": 44.21,
+      "end": 44.53,
+      "score": 0.9995
+    },
+    {
+      "word": "just",
+      "start": 44.53,
+      "end": 44.81,
+      "score": 0.9985
+    },
+    {
+      "word": "fall",
+      "start": 44.81,
+      "end": 45.05,
+      "score": 0.999
+    },
+    {
+      "word": "away",
+      "start": 45.05,
+      "end": 45.37,
+      "score": 0.998
+    },
+    {
+      "word": "in",
+      "start": 45.45,
+      "end": 45.73,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 45.73,
+      "end": 45.89,
+      "score": 0.9976
+    },
+    {
+      "word": "face",
+      "start": 45.89,
+      "end": 46.09,
+      "score": 1.0
+    },
+    {
+      "word": "of",
+      "start": 46.09,
+      "end": 46.29,
+      "score": 0.999
+    },
+    {
+      "word": "death,",
+      "start": 46.29,
+      "end": 46.57,
+      "score": 0.9995
+    },
+    {
+      "word": "leaving",
+      "start": 47.13,
+      "end": 47.61,
+      "score": 0.9997
+    },
+    {
+      "word": "only",
+      "start": 47.61,
+      "end": 47.89,
+      "score": 0.9995
+    },
+    {
+      "word": "what",
+      "start": 47.89,
+      "end": 48.13,
+      "score": 0.9995
+    },
+    {
+      "word": "is",
+      "start": 48.13,
+      "end": 48.29,
+      "score": 0.998
+    },
+    {
+      "word": "truly",
+      "start": 48.29,
+      "end": 48.65,
+      "score": 0.9997
+    },
+    {
+      "word": "important.",
+      "start": 48.65,
+      "end": 48.97,
+      "score": 0.9839
+    },
+    {
+      "word": "Remembering",
+      "start": 49.85,
+      "end": 50.45,
+      "score": 0.9995
+    },
+    {
+      "word": "that",
+      "start": 50.45,
+      "end": 50.69,
+      "score": 0.9985
+    },
+    {
+      "word": "you",
+      "start": 50.69,
+      "end": 50.89,
+      "score": 0.9995
+    },
+    {
+      "word": "are",
+      "start": 50.89,
+      "end": 51.01,
+      "score": 0.9819
+    },
+    {
+      "word": "going",
+      "start": 51.01,
+      "end": 51.21,
+      "score": 0.999
+    },
+    {
+      "word": "to",
+      "start": 51.21,
+      "end": 51.41,
+      "score": 0.9985
+    },
+    {
+      "word": "die",
+      "start": 51.41,
+      "end": 51.77,
+      "score": 0.7808
+    },
+    {
+      "word": "is",
+      "start": 52.09,
+      "end": 52.37,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 52.37,
+      "end": 52.53,
+      "score": 0.9985
+    },
+    {
+      "word": "best",
+      "start": 52.53,
+      "end": 52.73,
+      "score": 0.9995
+    },
+    {
+      "word": "way",
+      "start": 52.73,
+      "end": 52.93,
+      "score": 0.999
+    },
+    {
+      "word": "I",
+      "start": 52.93,
+      "end": 53.09,
+      "score": 0.9985
+    },
+    {
+      "word": "know",
+      "start": 53.09,
+      "end": 53.37,
+      "score": 0.999
+    },
+    {
+      "word": "to.",
+      "start": 53.37,
+      "end": 53.65,
+      "score": 0.9282
+    },
+    {
+      "word": "To",
+      "start": 53.72,
+      "end": 53.84,
+      "score": 0.9146
+    },
+    {
+      "word": "avoid",
+      "start": 53.84,
+      "end": 54.16,
+      "score": 0.9663
+    },
+    {
+      "word": "the",
+      "start": 54.16,
+      "end": 54.28,
+      "score": 0.9995
+    },
+    {
+      "word": "trap",
+      "start": 54.28,
+      "end": 54.6,
+      "score": 0.9998
+    },
+    {
+      "word": "of",
+      "start": 54.6,
+      "end": 54.8,
+      "score": 0.9995
+    },
+    {
+      "word": "thinking",
+      "start": 54.8,
+      "end": 55.16,
+      "score": 0.8254
+    },
+    {
+      "word": "you",
+      "start": 55.16,
+      "end": 55.48,
+      "score": 0.999
+    },
+    {
+      "word": "have",
+      "start": 55.48,
+      "end": 55.72,
+      "score": 0.9995
+    },
+    {
+      "word": "something",
+      "start": 55.72,
+      "end": 56.0,
+      "score": 1.0
+    },
+    {
+      "word": "to",
+      "start": 56.0,
+      "end": 56.24,
+      "score": 1.0
+    },
+    {
+      "word": "lose.",
+      "start": 56.24,
+      "end": 56.6,
+      "score": 0.9983
+    },
+    {
+      "word": "You",
+      "start": 57.16,
+      "end": 57.44,
+      "score": 0.9995
+    },
+    {
+      "word": "are",
+      "start": 57.44,
+      "end": 57.64,
+      "score": 0.998
+    },
+    {
+      "word": "already",
+      "start": 57.64,
+      "end": 57.96,
+      "score": 1.0
+    },
+    {
+      "word": "naked.",
+      "start": 58.12,
+      "end": 58.76,
+      "score": 0.9997
+    },
+    {
+      "word": "There",
+      "start": 59.0,
+      "end": 59.28,
+      "score": 0.9995
+    },
+    {
+      "word": "is",
+      "start": 59.28,
+      "end": 59.44,
+      "score": 0.999
+    },
+    {
+      "word": "no",
+      "start": 59.44,
+      "end": 59.64,
+      "score": 0.9995
+    },
+    {
+      "word": "reason",
+      "start": 59.64,
+      "end": 59.96,
+      "score": 1.0
+    },
+    {
+      "word": "not",
+      "start": 60.2,
+      "end": 60.48,
+      "score": 0.9995
+    },
+    {
+      "word": "to",
+      "start": 60.48,
+      "end": 60.64,
+      "score": 0.9995
+    },
+    {
+      "word": "follow",
+      "start": 60.64,
+      "end": 60.88,
+      "score": 0.999
+    },
+    {
+      "word": "your",
+      "start": 60.88,
+      "end": 61.16,
+      "score": 0.9971
+    },
+    {
+      "word": "heart.",
+      "start": 61.16,
+      "end": 61.48,
+      "score": 1.0
+    },
+    {
+      "word": "No",
+      "start": 63.48,
+      "end": 63.8,
+      "score": 1.0
+    },
+    {
+      "word": "one",
+      "start": 63.8,
+      "end": 64.12,
+      "score": 0.9985
+    },
+    {
+      "word": "wants",
+      "start": 64.28,
+      "end": 64.72,
+      "score": 0.9998
+    },
+    {
+      "word": "to",
+      "start": 64.72,
+      "end": 64.88,
+      "score": 1.0
+    },
+    {
+      "word": "die.",
+      "start": 64.88,
+      "end": 65.24,
+      "score": 0.9993
+    },
+    {
+      "word": "Even",
+      "start": 65.8,
+      "end": 66.16,
+      "score": 0.9995
+    },
+    {
+      "word": "people",
+      "start": 66.16,
+      "end": 66.48,
+      "score": 1.0
+    },
+    {
+      "word": "who",
+      "start": 66.48,
+      "end": 66.72,
+      "score": 0.9995
+    },
+    {
+      "word": "want",
+      "start": 66.72,
+      "end": 66.88,
+      "score": 0.8931
+    },
+    {
+      "word": "to",
+      "start": 66.88,
+      "end": 67.0,
+      "score": 0.999
+    },
+    {
+      "word": "go",
+      "start": 67.0,
+      "end": 67.12,
+      "score": 0.9995
+    },
+    {
+      "word": "to",
+      "start": 67.12,
+      "end": 67.28,
+      "score": 0.9971
+    },
+    {
+      "word": "heaven",
+      "start": 67.28,
+      "end": 67.72,
+      "score": 1.0
+    },
+    {
+      "word": "don't",
+      "start": 67.72,
+      "end": 68.08,
+      "score": 0.9989
+    },
+    {
+      "word": "want",
+      "start": 68.08,
+      "end": 68.24,
+      "score": 0.9795
+    },
+    {
+      "word": "to",
+      "start": 68.24,
+      "end": 68.36,
+      "score": 0.9995
+    },
+    {
+      "word": "die",
+      "start": 68.36,
+      "end": 68.56,
+      "score": 1.0
+    },
+    {
+      "word": "to",
+      "start": 68.56,
+      "end": 68.72,
+      "score": 0.9995
+    },
+    {
+      "word": "get",
+      "start": 68.72,
+      "end": 68.88,
+      "score": 1.0
+    },
+    {
+      "word": "there.",
+      "start": 68.88,
+      "end": 69.16,
+      "score": 0.9995
+    },
+    {
+      "word": "And",
+      "start": 69.96,
+      "end": 70.28,
+      "score": 0.9878
+    },
+    {
+      "word": "yet,",
+      "start": 70.28,
+      "end": 70.6,
+      "score": 0.9995
+    },
+    {
+      "word": "death",
+      "start": 71.16,
+      "end": 71.48,
+      "score": 1.0
+    },
+    {
+      "word": "is",
+      "start": 71.48,
+      "end": 71.68,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 71.68,
+      "end": 71.84,
+      "score": 0.998
+    },
+    {
+      "word": "destination",
+      "start": 71.84,
+      "end": 72.36,
+      "score": 0.8931
+    },
+    {
+      "word": "we",
+      "start": 72.36,
+      "end": 72.64,
+      "score": 0.999
+    },
+    {
+      "word": "all",
+      "start": 72.64,
+      "end": 72.88,
+      "score": 0.9995
+    },
+    {
+      "word": "share.",
+      "start": 72.88,
+      "end": 73.24,
+      "score": 0.999
+    },
+    {
+      "word": "No",
+      "start": 73.88,
+      "end": 74.16,
+      "score": 1.0
+    },
+    {
+      "word": "one",
+      "start": 74.16,
+      "end": 74.32,
+      "score": 0.9995
+    },
+    {
+      "word": "has",
+      "start": 74.32,
+      "end": 74.52,
+      "score": 0.9966
+    },
+    {
+      "word": "ever",
+      "start": 74.52,
+      "end": 74.72,
+      "score": 0.999
+    },
+    {
+      "word": "escaped",
+      "start": 74.72,
+      "end": 75.24,
+      "score": 0.9998
+    },
+    {
+      "word": "it.",
+      "start": 75.24,
+      "end": 75.48,
+      "score": 0.9976
+    },
+    {
+      "word": "And",
+      "start": 75.88,
+      "end": 76.2,
+      "score": 0.9922
+    },
+    {
+      "word": "that",
+      "start": 76.2,
+      "end": 76.4,
+      "score": 0.999
+    },
+    {
+      "word": "is",
+      "start": 76.4,
+      "end": 76.68,
+      "score": 0.999
+    },
+    {
+      "word": "as",
+      "start": 76.76,
+      "end": 77.04,
+      "score": 0.9995
+    },
+    {
+      "word": "it",
+      "start": 77.04,
+      "end": 77.2,
+      "score": 0.9995
+    },
+    {
+      "word": "should",
+      "start": 77.2,
+      "end": 77.4,
+      "score": 1.0
+    },
+    {
+      "word": "be.",
+      "start": 77.4,
+      "end": 77.72,
+      "score": 0.9912
+    },
+    {
+      "word": "Because",
+      "start": 78.04,
+      "end": 78.4,
+      "score": 0.9966
+    },
+    {
+      "word": "death",
+      "start": 78.4,
+      "end": 78.76,
+      "score": 0.9995
+    },
+    {
+      "word": "is",
+      "start": 78.92,
+      "end": 79.28,
+      "score": 0.9995
+    },
+    {
+      "word": "very",
+      "start": 79.28,
+      "end": 79.56,
+      "score": 0.998
+    },
+    {
+      "word": "likely",
+      "start": 79.56,
+      "end": 79.88,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 79.88,
+      "end": 80.2,
+      "score": 0.9995
+    },
+    {
+      "word": "single",
+      "start": 80.2,
+      "end": 80.56,
+      "score": 0.9998
+    },
+    {
+      "word": "best",
+      "start": 80.56,
+      "end": 80.84,
+      "score": 0.999
+    },
+    {
+      "word": "invention",
+      "start": 80.84,
+      "end": 81.4,
+      "score": 0.9998
+    },
+    {
+      "word": "of",
+      "start": 81.4,
+      "end": 81.72,
+      "score": 0.999
+    },
+    {
+      "word": "life.",
+      "start": 81.72,
+      "end": 82.04,
+      "score": 0.9956
+    },
+    {
+      "word": "It's",
+      "start": 82.68,
+      "end": 83.12,
+      "score": 0.96
+    },
+    {
+      "word": "life's",
+      "start": 83.12,
+      "end": 83.52,
+      "score": 0.9982
+    },
+    {
+      "word": "change",
+      "start": 83.52,
+      "end": 83.8,
+      "score": 0.9995
+    },
+    {
+      "word": "agent.",
+      "start": 83.8,
+      "end": 84.32,
+      "score": 0.9984
+    },
+    {
+      "word": "It",
+      "start": 84.32,
+      "end": 84.6,
+      "score": 0.9961
+    },
+    {
+      "word": "clears",
+      "start": 84.6,
+      "end": 84.92,
+      "score": 0.9995
+    },
+    {
+      "word": "out",
+      "start": 84.92,
+      "end": 85.04,
+      "score": 0.9985
+    },
+    {
+      "word": "the",
+      "start": 85.04,
+      "end": 85.2,
+      "score": 0.9961
+    },
+    {
+      "word": "old",
+      "start": 85.2,
+      "end": 85.48,
+      "score": 0.998
+    },
+    {
+      "word": "to",
+      "start": 85.62,
+      "end": 85.74,
+      "score": 0.6221
+    },
+    {
+      "word": "make",
+      "start": 85.74,
+      "end": 85.9,
+      "score": 1.0
+    },
+    {
+      "word": "way",
+      "start": 85.9,
+      "end": 86.06,
+      "score": 0.9976
+    },
+    {
+      "word": "for",
+      "start": 86.06,
+      "end": 86.18,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 86.18,
+      "end": 86.3,
+      "score": 0.998
+    },
+    {
+      "word": "new.",
+      "start": 86.3,
+      "end": 86.58,
+      "score": 0.9995
+    },
+    {
+      "word": "Right",
+      "start": 87.54,
+      "end": 87.9,
+      "score": 0.999
+    },
+    {
+      "word": "now,",
+      "start": 87.9,
+      "end": 88.26,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 88.26,
+      "end": 88.58,
+      "score": 0.999
+    },
+    {
+      "word": "new",
+      "start": 88.58,
+      "end": 88.82,
+      "score": 0.9995
+    },
+    {
+      "word": "is",
+      "start": 88.82,
+      "end": 89.06,
+      "score": 0.9985
+    },
+    {
+      "word": "you.",
+      "start": 89.06,
+      "end": 89.38,
+      "score": 0.999
+    },
+    {
+      "word": "But",
+      "start": 90.18,
+      "end": 90.54,
+      "score": 0.9976
+    },
+    {
+      "word": "someday,",
+      "start": 90.54,
+      "end": 91.06,
+      "score": 0.9612
+    },
+    {
+      "word": "not",
+      "start": 91.06,
+      "end": 91.26,
+      "score": 0.999
+    },
+    {
+      "word": "too",
+      "start": 91.26,
+      "end": 91.46,
+      "score": 0.9902
+    },
+    {
+      "word": "long",
+      "start": 91.46,
+      "end": 91.7,
+      "score": 0.9995
+    },
+    {
+      "word": "from",
+      "start": 91.7,
+      "end": 91.9,
+      "score": 0.9946
+    },
+    {
+      "word": "now,",
+      "start": 91.9,
+      "end": 92.18,
+      "score": 0.9976
+    },
+    {
+      "word": "you",
+      "start": 92.18,
+      "end": 92.46,
+      "score": 0.9995
+    },
+    {
+      "word": "will",
+      "start": 92.46,
+      "end": 92.66,
+      "score": 0.9961
+    },
+    {
+      "word": "gradually",
+      "start": 92.66,
+      "end": 93.06,
+      "score": 0.9997
+    },
+    {
+      "word": "become",
+      "start": 93.06,
+      "end": 93.34,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 93.34,
+      "end": 93.62,
+      "score": 0.9961
+    },
+    {
+      "word": "old",
+      "start": 93.62,
+      "end": 93.94,
+      "score": 1.0
+    },
+    {
+      "word": "and",
+      "start": 93.94,
+      "end": 94.3,
+      "score": 0.5312
+    },
+    {
+      "word": "be",
+      "start": 94.3,
+      "end": 94.54,
+      "score": 0.9976
+    },
+    {
+      "word": "cleared",
+      "start": 94.54,
+      "end": 94.86,
+      "score": 0.9998
+    },
+    {
+      "word": "away.",
+      "start": 94.86,
+      "end": 95.14,
+      "score": 0.9995
+    },
+    {
+      "word": "Sorry",
+      "start": 96.18,
+      "end": 96.54,
+      "score": 0.8726
+    },
+    {
+      "word": "to",
+      "start": 96.54,
+      "end": 96.66,
+      "score": 0.999
+    },
+    {
+      "word": "be",
+      "start": 96.66,
+      "end": 96.78,
+      "score": 0.999
+    },
+    {
+      "word": "so",
+      "start": 96.78,
+      "end": 96.94,
+      "score": 0.9976
+    },
+    {
+      "word": "dramatic,",
+      "start": 96.94,
+      "end": 97.62,
+      "score": 0.9543
+    },
+    {
+      "word": "but",
+      "start": 97.86,
+      "end": 98.14,
+      "score": 0.999
+    },
+    {
+      "word": "it's",
+      "start": 98.14,
+      "end": 98.38,
+      "score": 0.9875
+    },
+    {
+      "word": "quite",
+      "start": 98.38,
+      "end": 98.62,
+      "score": 0.9993
+    },
+    {
+      "word": "true.",
+      "start": 98.62,
+      "end": 98.98,
+      "score": 0.9512
+    },
+    {
+      "word": "Your",
+      "start": 100.26,
+      "end": 100.62,
+      "score": 0.9795
+    },
+    {
+      "word": "time",
+      "start": 100.62,
+      "end": 100.9,
+      "score": 1.0
+    },
+    {
+      "word": "is",
+      "start": 100.9,
+      "end": 101.1,
+      "score": 0.9995
+    },
+    {
+      "word": "limited,",
+      "start": 101.1,
+      "end": 101.54,
+      "score": 0.9998
+    },
+    {
+      "word": "so",
+      "start": 101.94,
+      "end": 102.26,
+      "score": 0.998
+    },
+    {
+      "word": "don't",
+      "start": 102.26,
+      "end": 102.58,
+      "score": 0.9982
+    },
+    {
+      "word": "waste",
+      "start": 102.58,
+      "end": 102.9,
+      "score": 0.9973
+    },
+    {
+      "word": "it",
+      "start": 102.9,
+      "end": 103.14,
+      "score": 0.9951
+    },
+    {
+      "word": "living",
+      "start": 103.14,
+      "end": 103.54,
+      "score": 0.9998
+    },
+    {
+      "word": "someone",
+      "start": 103.54,
+      "end": 103.94,
+      "score": 0.9995
+    },
+    {
+      "word": "else's",
+      "start": 103.94,
+      "end": 104.46,
+      "score": 0.8821
+    },
+    {
+      "word": "life.",
+      "start": 104.46,
+      "end": 104.82,
+      "score": 0.9995
+    },
+    {
+      "word": "Don't",
+      "start": 105.62,
+      "end": 105.98,
+      "score": 0.9982
+    },
+    {
+      "word": "be",
+      "start": 105.98,
+      "end": 106.14,
+      "score": 0.9995
+    },
+    {
+      "word": "trapped",
+      "start": 106.14,
+      "end": 106.54,
+      "score": 0.939
+    },
+    {
+      "word": "by",
+      "start": 106.54,
+      "end": 106.74,
+      "score": 0.9995
+    },
+    {
+      "word": "dogma",
+      "start": 106.74,
+      "end": 107.38,
+      "score": 0.9979
+    },
+    {
+      "word": "which",
+      "start": 107.38,
+      "end": 107.66,
+      "score": 0.9976
+    },
+    {
+      "word": "is",
+      "start": 107.66,
+      "end": 107.86,
+      "score": 0.999
+    },
+    {
+      "word": "living",
+      "start": 107.86,
+      "end": 108.14,
+      "score": 1.0
+    },
+    {
+      "word": "with",
+      "start": 108.14,
+      "end": 108.3,
+      "score": 0.999
+    },
+    {
+      "word": "the",
+      "start": 108.3,
+      "end": 108.42,
+      "score": 0.998
+    },
+    {
+      "word": "results",
+      "start": 108.42,
+      "end": 108.66,
+      "score": 0.9917
+    },
+    {
+      "word": "of",
+      "start": 108.66,
+      "end": 108.94,
+      "score": 0.9985
+    },
+    {
+      "word": "other",
+      "start": 108.94,
+      "end": 109.14,
+      "score": 0.9985
+    },
+    {
+      "word": "people's",
+      "start": 109.14,
+      "end": 109.66,
+      "score": 0.8402
+    },
+    {
+      "word": "thinking.",
+      "start": 109.66,
+      "end": 110.1,
+      "score": 0.9333
+    },
+    {
+      "word": "Don't",
+      "start": 110.82,
+      "end": 111.18,
+      "score": 0.9992
+    },
+    {
+      "word": "let",
+      "start": 111.18,
+      "end": 111.34,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 111.34,
+      "end": 111.5,
+      "score": 0.999
+    },
+    {
+      "word": "noise",
+      "start": 111.5,
+      "end": 111.78,
+      "score": 0.9915
+    },
+    {
+      "word": "of",
+      "start": 111.78,
+      "end": 111.98,
+      "score": 0.9976
+    },
+    {
+      "word": "others",
+      "start": 111.98,
+      "end": 112.22,
+      "score": 0.8984
+    },
+    {
+      "word": "opinions",
+      "start": 112.22,
+      "end": 112.78,
+      "score": 0.9992
+    },
+    {
+      "word": "drown",
+      "start": 112.78,
+      "end": 113.14,
+      "score": 0.9995
+    },
+    {
+      "word": "out",
+      "start": 113.14,
+      "end": 113.34,
+      "score": 0.998
+    },
+    {
+      "word": "your",
+      "start": 113.34,
+      "end": 113.5,
+      "score": 0.9985
+    },
+    {
+      "word": "own",
+      "start": 113.5,
+      "end": 113.7,
+      "score": 0.9912
+    },
+    {
+      "word": "inner",
+      "start": 113.7,
+      "end": 113.98,
+      "score": 0.9993
+    },
+    {
+      "word": "voice.",
+      "start": 113.98,
+      "end": 114.34,
+      "score": 0.9995
+    },
+    {
+      "word": "And",
+      "start": 115.06,
+      "end": 115.26,
+      "score": 0.9321
+    },
+    {
+      "word": "most",
+      "start": 115.26,
+      "end": 115.54,
+      "score": 0.999
+    },
+    {
+      "word": "important,",
+      "start": 115.54,
+      "end": 115.86,
+      "score": 0.9912
+    },
+    {
+      "word": "have",
+      "start": 116.26,
+      "end": 116.54,
+      "score": 0.9995
+    },
+    {
+      "word": "the",
+      "start": 116.54,
+      "end": 116.7,
+      "score": 0.9995
+    },
+    {
+      "word": "courage",
+      "start": 116.7,
+      "end": 117.02,
+      "score": 1.0
+    },
+    {
+      "word": "to",
+      "start": 117.02,
+      "end": 117.18,
+      "score": 0.9995
+    },
+    {
+      "word": "follow",
+      "start": 117.18,
+      "end": 117.42,
+      "score": 1.0
+    },
+    {
+      "word": "your",
+      "start": 117.42,
+      "end": 117.7,
+      "score": 0.999
+    },
+    {
+      "word": "heart",
+      "start": 117.7,
+      "end": 117.9,
+      "score": 1.0
+    },
+    {
+      "word": "and",
+      "start": 117.9,
+      "end": 118.1,
+      "score": 0.9463
+    },
+    {
+      "word": "intuition.",
+      "start": 118.1,
+      "end": 118.66,
+      "score": 0.9831
+    }
+  ],
+  "segments": [
+    {
+      "start": 0.16,
+      "end": 3.36,
+      "text": "When I was 17, I read a quote that went something like."
+    },
+    {
+      "start": 3.84,
+      "end": 8.56,
+      "text": "If you live each day as if it was your last, someday you'll most certainly be right."
+    },
+    {
+      "start": 9.92,
+      "end": 11.52,
+      "text": "It made an impression on me."
+    },
+    {
+      "start": 11.6,
+      "end": 12.64,
+      "text": "And since then."
+    },
+    {
+      "start": 12.64,
+      "end": 22.48,
+      "text": "For the past 33 years, I have looked in the mirror every morning and asked myself, if today were the last day of my life, would I want to do what I am about to do today?"
+    },
+    {
+      "start": 23.28,
+      "end": 28.41,
+      "text": "And whenever the answer has been no for too many days in a row, I know I need to change something."
+    },
+    {
+      "start": 29.61,
+      "end": 36.09,
+      "text": "Remembering that I'll be dead soon is the most important tool I've ever encountered to help me make the big choices in life."
+    },
+    {
+      "start": 36.97,
+      "end": 48.97,
+      "text": "Because almost everything, all external expectations, all pride, all fear of embarrassment or failure, these things just fall away in the face of death, leaving only what is truly important."
+    },
+    {
+      "start": 49.85,
+      "end": 53.65,
+      "text": "Remembering that you are going to die is the best way I know to."
+    },
+    {
+      "start": 53.72,
+      "end": 56.6,
+      "text": "To avoid the trap of thinking you have something to lose."
+    },
+    {
+      "start": 57.16,
+      "end": 58.76,
+      "text": "You are already naked."
+    },
+    {
+      "start": 59.0,
+      "end": 61.48,
+      "text": "There is no reason not to follow your heart."
+    },
+    {
+      "start": 63.48,
+      "end": 65.24,
+      "text": "No one wants to die."
+    },
+    {
+      "start": 65.8,
+      "end": 69.16,
+      "text": "Even people who want to go to heaven don't want to die to get there."
+    },
+    {
+      "start": 69.96,
+      "end": 73.24,
+      "text": "And yet, death is the destination we all share."
+    },
+    {
+      "start": 73.88,
+      "end": 75.48,
+      "text": "No one has ever escaped it."
+    },
+    {
+      "start": 75.88,
+      "end": 77.72,
+      "text": "And that is as it should be."
+    },
+    {
+      "start": 78.04,
+      "end": 82.04,
+      "text": "Because death is very likely the single best invention of life."
+    },
+    {
+      "start": 82.68,
+      "end": 84.32,
+      "text": "It's life's change agent."
+    },
+    {
+      "start": 84.32,
+      "end": 86.58,
+      "text": "It clears out the old to make way for the new."
+    },
+    {
+      "start": 87.54,
+      "end": 89.38,
+      "text": "Right now, the new is you."
+    },
+    {
+      "start": 90.18,
+      "end": 95.14,
+      "text": "But someday, not too long from now, you will gradually become the old and be cleared away."
+    },
+    {
+      "start": 96.18,
+      "end": 98.98,
+      "text": "Sorry to be so dramatic, but it's quite true."
+    },
+    {
+      "start": 100.26,
+      "end": 104.82,
+      "text": "Your time is limited, so don't waste it living someone else's life."
+    },
+    {
+      "start": 105.62,
+      "end": 110.1,
+      "text": "Don't be trapped by dogma which is living with the results of other people's thinking."
+    },
+    {
+      "start": 110.82,
+      "end": 114.34,
+      "text": "Don't let the noise of others opinions drown out your own inner voice."
+    },
+    {
+      "start": 115.06,
+      "end": 118.66,
+      "text": "And most important, have the courage to follow your heart and intuition."
+    }
+  ]
+}

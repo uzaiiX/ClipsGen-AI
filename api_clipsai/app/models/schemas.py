@@ -63,6 +63,7 @@ class UploadResponse(BaseModel):
 
 class TranscribeRequest(BaseModel):
     job_id: str
+    language: Optional[str] = "auto"
 
 
 class TranscribeResponse(BaseModel):
@@ -78,6 +79,7 @@ class TranscribeResponse(BaseModel):
 
 class DetectClipsRequest(BaseModel):
     job_id: str
+    target_clips_range: str = "3 to 8"
 
 
 class ClipResult(BaseModel):
@@ -154,6 +156,8 @@ class CropResponse(BaseModel):
 
 class PipelineStartRequest(BaseModel):
     aspect_ratio: str = "9:16"
+    language: Optional[str] = "auto"
+    target_clips_range: str = "3 to 8"
 
 
 class PipelineStartResponse(BaseModel):

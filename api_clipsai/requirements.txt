@@ -14,6 +14,7 @@ aiosignal==1.4.0
 alembic==1.18.4
 annotated-doc==0.0.4
 annotated-types==0.7.0
+assemblyai>=0.64.2
 antlr4-python3-runtime==4.9.3
 anyio==4.13.0
 asteroid-filterbanks==0.4.0
@@ -153,7 +154,8 @@ uvicorn==0.46.0
 uvloop==0.22.1
 watchfiles==1.1.1
 websockets==16.0
-whisperx @ git+https://github.com/m-bain/whisperx.git@1c4b23e13d79280a076e98644ac1e38321d253a9
+# whisperx @ git+https://github.com/m-bain/whisperx.git@1c4b23e13d79280a076e98644ac1e38321d253a9
+# (disabled — transcription now handled by AssemblyAI cloud API)
 yarl==1.23.0
 zipp==3.23.1
 moviepy==2.1.2

@@ -15,8 +15,11 @@ npx prisma studio --url "postgresql://postgres:admin@localhost:5432/clipsai"
 [✅] improve YOLO cropping and remove falback cropping
     multi layout intelagence
 [✅] add grid system in YOLO cropping for two are more speakers at screen
-[] Improve the WisperX, decrease its processing timing 
-[] imporve clips finding prompt
+[✅] Improve the WisperX, decrease its processing timing 
+[✅] imporve clips finding prompt
+
+[✅] Fixed whisper by integrating assemplyAI for transcribing video
+[✅] Fixed YOLO cropping reduse frames to 5 per second - redused processing time to 60%
 
 [] integrate youtube link - that can process youtube videos
 [] clips Editor - that include 

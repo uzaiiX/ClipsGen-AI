@@ -189,8 +189,9 @@ class TrackStability:
         return self.seen_frames.get(track_id, 0) >= CFG.dual_min_stable_frames
 
 
-def extract_boxes(result) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    if result.boxes is None or result.boxes.xyxy is None or result.boxes.xyxy.numel() == 0:
+def extract_boxes(result: Any) -> tuple[Any, Any, Any]:
+    import numpy as np
+    if result is None or result.boxes is None or result.boxes.xyxy is None or result.boxes.xyxy.numel() == 0:
         return (
             np.empty((0, 4), dtype=np.float32),
             np.empty((0,), dtype=np.float32),
@@ -301,11 +302,28 @@ def smart_crop_clip(
     first_crop_x = 0
     frame_area = float(width * height)
 
-    def process_frame(frame: np.ndarray) -> np.ndarray:
-        nonlocal detect_count, preserve_counter, first_crop_x, mode_hits
+    # ── Temporal Sampling Setup ──────────────────────────────────────────────
+    # We don't need to run AI on every single frame. 
+    # e.g., if fps=30 and sample_rate=5, we run AI every 6th frame.
+    sample_interval = max(1, int(fps / settings.yolo_sample_rate))
+    frame_idx = 0
+    last_results: tuple[Any, Any, Any] | None = None
+
+    def process_frame(frame: Any) -> Any:
+        import numpy as np
+        nonlocal detect_count, preserve_counter, first_crop_x, mode_hits, frame_idx, last_results
         
-        result = model.track(frame, persist=True, classes=0, verbose=False)[0]
-        boxes, confs, ids = extract_boxes(result)
+        # Only run YOLO tracking at the sampled interval
+        if frame_idx % sample_interval == 0:
+            # Use 'mps' device for hardware acceleration on Mac
+            result = model.track(frame, persist=True, classes=0, verbose=False, device='mps')[0]
+            boxes, confs, ids = extract_boxes(result)
+            last_results = (boxes, confs, ids)
+        else:
+            # Reuse last detection results for intermediate frames
+            boxes, confs, ids = last_results if last_results is not None else extract_boxes(None)
+
+        frame_idx += 1
         stability.update(ids)
 
         start_x, track_status, selected_area = cropper.update(boxes, confs, ids)
@@ -359,7 +377,14 @@ def smart_crop_clip(
         return framed
 
     final_clip = clip.image_transform(process_frame)
-    final_clip.write_videofile(str(output_path), codec="libx264", audio_codec="aac", logger=None)
+    final_clip.write_videofile(
+        str(output_path),
+        codec="libx264",
+        audio_codec="aac",
+        preset="ultrafast",
+        threads=4,
+        logger=None,
+    )
     
     final_clip.close()
     clip.close()

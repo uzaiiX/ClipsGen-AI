@@ -87,7 +87,7 @@ def transcribe(req: TranscribeRequest) -> TranscribeResponse:
     job_manager.update_status(req.job_id, "transcribing")
 
     try:
-        result = transcribe_svc.transcribe(req.job_id)
+        result = transcribe_svc.transcribe(req.job_id, req.language)
     except Exception as exc:
         job_manager.set_error(req.job_id, str(exc))
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -134,7 +134,7 @@ def detect_clips(req: DetectClipsRequest) -> DetectClipsResponse:
     job_manager.update_status(req.job_id, "detecting_clips")
 
     try:
-        clips = detect_clips_svc.detect_clips(req.job_id)
+        clips = detect_clips_svc.detect_clips(req.job_id, req.target_clips_range)
     except Exception as exc:
         job_manager.set_error(req.job_id, str(exc))
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -356,7 +356,7 @@ def start_pipeline(job_id: str, req: PipelineStartRequest = None) -> PipelineSta
         db.close()
 
     # Dispatch the Celery task (non-blocking)
-    task = process_video_pipeline.delay(job_id, aspect_ratio)
+    task = process_video_pipeline.delay(job_id, aspect_ratio, req.language, req.target_clips_range)
 
     # Store the Celery task_id so it can be surfaced in GET /jobs/{job_id}
     db = SessionLocal()
