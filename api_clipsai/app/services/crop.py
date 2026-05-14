@@ -49,20 +49,20 @@ def _original_copy_cmd(inp: Path, out: Path) -> list[str]:
 
 
 class CFG:
-    moving_avg_window: int = 12
-    ema_alpha: float = 0.16
-    deadzone_px: float = 12.0
-    max_pan_speed_px_sec: float = 210.0
-    max_pan_accel_px_sec2: float = 1200.0
-    crop_margin_ratio: float = 0.08
-    gaussian_sigma: float = 28.0
-    min_subject_conf: float = 0.35
-    min_subject_area_ratio: float = 0.035
-    dual_min_stable_frames: int = 10
-    dual_min_spread_ratio: float = 0.25
-    dual_max_spread_ratio: float = 0.92
-    stack_padding_ratio: float = 0.24
-    preserve_hysteresis_frames: int = 8
+    moving_avg_window: int = settings.yolo_moving_avg_window
+    ema_alpha: float = settings.yolo_smoothing_alpha
+    deadzone_px: float = settings.yolo_deadzone_px
+    max_pan_speed_px_sec: float = settings.yolo_max_pan_speed_px_sec
+    max_pan_accel_px_sec2: float = settings.yolo_max_pan_accel_px_sec2
+    crop_margin_ratio: float = settings.yolo_crop_margin_ratio
+    gaussian_sigma: float = settings.yolo_blur_sigma
+    min_subject_conf: float = settings.yolo_min_subject_conf
+    min_subject_area_ratio: float = settings.yolo_min_subject_area_ratio
+    dual_min_stable_frames: int = settings.yolo_dual_min_stable_frames
+    dual_min_spread_ratio: float = settings.yolo_dual_min_spread_ratio
+    dual_max_spread_ratio: float = settings.yolo_dual_max_spread_ratio
+    stack_padding_ratio: float = settings.yolo_stack_padding_ratio
+    preserve_hysteresis_frames: int = settings.yolo_preserve_hysteresis_frames
 
 
 class SmoothAxis:
@@ -296,41 +296,49 @@ def smart_crop_clip(
     cropper = MotionCropper(frame_w=width, crop_w=crop_w, fps=fps)
     stability = TrackStability()
 
-    detect_count = 0
-    preserve_counter = 0
-    mode_hits = {"TRACK_CROP": 0, "DUAL_STACK": 0, "BLUR_PRESERVE": 0}
-    first_crop_x = 0
+    state = {
+        "detect_count": 0,
+        "preserve_counter": 0,
+        "first_crop_x": 0,
+        "frame_idx": 0,
+        "last_results": None,
+        "mode_hits": {"TRACK_CROP": 0, "DUAL_STACK": 0, "BLUR_PRESERVE": 0}
+    }
     frame_area = float(width * height)
 
+    device = settings.yolo_device
+    if device == "auto":
+        import torch
+        if torch.cuda.is_available():
+            device = "cuda"
+        elif torch.backends.mps.is_available():
+            device = "mps"
+        else:
+            device = "cpu"
+
     # ── Temporal Sampling Setup ──────────────────────────────────────────────
-    # We don't need to run AI on every single frame. 
-    # e.g., if fps=30 and sample_rate=5, we run AI every 6th frame.
     sample_interval = max(1, int(fps / settings.yolo_sample_rate))
-    frame_idx = 0
-    last_results: tuple[Any, Any, Any] | None = None
 
     def process_frame(frame: Any) -> Any:
         import numpy as np
-        nonlocal detect_count, preserve_counter, first_crop_x, mode_hits, frame_idx, last_results
         
         # Only run YOLO tracking at the sampled interval
-        if frame_idx % sample_interval == 0:
-            # Use 'mps' device for hardware acceleration on Mac
-            result = model.track(frame, persist=True, classes=0, verbose=False, device='mps')[0]
+        if state["frame_idx"] % sample_interval == 0:
+            result = model.track(frame, persist=True, classes=0, verbose=False, device=device)[0]
             boxes, confs, ids = extract_boxes(result)
-            last_results = (boxes, confs, ids)
+            state["last_results"] = (boxes, confs, ids)
         else:
             # Reuse last detection results for intermediate frames
-            boxes, confs, ids = last_results if last_results is not None else extract_boxes(None)
+            boxes, confs, ids = state["last_results"] if state["last_results"] is not None else extract_boxes(None)
 
-        frame_idx += 1
+        state["frame_idx"] += 1
         stability.update(ids)
 
         start_x, track_status, selected_area = cropper.update(boxes, confs, ids)
         if boxes.shape[0] > 0:
-            detect_count += 1
-            if first_crop_x == 0 and detect_count == 1:
-                first_crop_x = start_x
+            state["detect_count"] += 1
+            if state["first_crop_x"] == 0 and state["detect_count"] == 1:
+                state["first_crop_x"] = start_x
 
         selected_area_ratio = selected_area / max(frame_area, 1.0)
 
@@ -354,25 +362,25 @@ def smart_crop_clip(
 
         should_preserve = boxes.shape[0] == 0 or selected_area_ratio < CFG.min_subject_area_ratio
         if should_preserve:
-            preserve_counter += 1
+            state["preserve_counter"] += 1
         else:
-            preserve_counter = max(0, preserve_counter - 2)
+            state["preserve_counter"] = max(0, state["preserve_counter"] - 2)
 
         if crop_w >= width:
             framed = make_blurred_vertical(frame, out_w, out_h)
-            mode_hits["BLUR_PRESERVE"] += 1
+            state["mode_hits"]["BLUR_PRESERVE"] += 1
         elif dual_mode and ar_h > ar_w:
             pair = sorted(dual_indices, key=lambda idx: (boxes[idx][1] + boxes[idx][3]) / 2.0)
             framed = stack_two_people(frame, boxes[pair[0]], boxes[pair[1]], out_w, out_h)
-            mode_hits["DUAL_STACK"] += 1
-        elif preserve_counter >= CFG.preserve_hysteresis_frames:
+            state["mode_hits"]["DUAL_STACK"] += 1
+        elif state["preserve_counter"] >= CFG.preserve_hysteresis_frames:
             framed = make_blurred_vertical(frame, out_w, out_h)
-            mode_hits["BLUR_PRESERVE"] += 1
+            state["mode_hits"]["BLUR_PRESERVE"] += 1
         else:
             end_x = start_x + crop_w
             cropped = frame[:, start_x:end_x]
             framed = cv2.resize(cropped, (out_w, out_h), interpolation=cv2.INTER_LINEAR)
-            mode_hits["TRACK_CROP"] += 1
+            state["mode_hits"]["TRACK_CROP"] += 1
 
         return framed
 
@@ -389,9 +397,10 @@ def smart_crop_clip(
     final_clip.close()
     clip.close()
 
-    if mode_hits["DUAL_STACK"] > mode_hits["TRACK_CROP"] and mode_hits["DUAL_STACK"] >= mode_hits["BLUR_PRESERVE"]:
+    mh = state["mode_hits"]
+    if mh["DUAL_STACK"] > mh["TRACK_CROP"] and mh["DUAL_STACK"] >= mh["BLUR_PRESERVE"]:
         method = "dual_stack"
-    elif mode_hits["BLUR_PRESERVE"] > mode_hits["TRACK_CROP"]:
+    elif mh["BLUR_PRESERVE"] > mh["TRACK_CROP"]:
         method = "blur_preserve"
     else:
         method = "track"
@@ -399,8 +408,8 @@ def smart_crop_clip(
     return {
         "crop_w": out_w,
         "crop_h": out_h,
-        "crop_x": first_crop_x,
+        "crop_x": state["first_crop_x"],
         "crop_y": 0,
-        "subject_detections": detect_count,
+        "subject_detections": state["detect_count"],
         "method": method,
     }

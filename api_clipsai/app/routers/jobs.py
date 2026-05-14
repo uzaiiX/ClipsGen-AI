@@ -119,6 +119,9 @@ def _build_status_response_from_db(job_id: str, db_job: Job) -> JobStatusRespons
         clips_count=db_job.clips_count,
         task_id=db_job.celery_task_id,
         completed_at=db_job.completed_at.isoformat() if db_job.completed_at else None,
+        source_type=db_job.source_type,
+        youtube_url=db_job.youtube_url,
+        youtube_title=db_job.youtube_title,
         clips=clips,
     )
 

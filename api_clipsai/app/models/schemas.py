@@ -56,6 +56,26 @@ class UploadResponse(BaseModel):
     status: str
     filename: str
     size_bytes: int
+    source_type: str = "upload"
+
+
+# ── YouTube ──────────────────────────────────────────────────────────────────
+
+
+class YouTubeSubmitRequest(BaseModel):
+    youtube_url: str
+    aspect_ratio: str = "9:16"
+    language: Optional[str] = "auto"
+    target_clips_range: str = "3 to 8"
+
+
+class YouTubeSubmitResponse(BaseModel):
+    job_id: str
+    status: str
+    youtube_url: str
+    youtube_title: Optional[str] = None
+    task_id: str
+    message: str
 
 
 # ── Transcribe ───────────────────────────────────────────────────────────────
@@ -218,4 +238,10 @@ class JobStatusResponse(BaseModel):
     clips_count: Optional[int] = None
     task_id: Optional[str] = None
     completed_at: Optional[str] = None
+
+    # Source info
+    source_type: Optional[str] = "upload"
+    youtube_url: Optional[str] = None
+    youtube_title: Optional[str] = None
+
     clips: list[ClipDetail] = []

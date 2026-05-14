@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # Model size: yolov8n.pt (fastest) | yolov8s.pt | yolov8m.pt (best quality)
     # Downloaded automatically from ultralytics on first use (~6 MB for nano)
     yolo_model: str = "yolov8s.pt"
+    # Device to use: 'cpu' | 'mps' (macOS) | 'cuda' (NVIDIA) | 'auto'
+    yolo_device: str = "auto"
     # How many times per second to run AI detection (higher = more accurate, lower = faster)
     yolo_sample_rate: float = 5.0
     # Min confidence threshold for a person detection to count (0-1)

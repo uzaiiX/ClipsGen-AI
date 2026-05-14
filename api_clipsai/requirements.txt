@@ -160,3 +160,5 @@ yarl==1.23.0
 zipp==3.23.1
 moviepy==2.1.2
 imageio-ffmpeg==0.6.0
+yt-dlp>=2024.1.1
+webvtt-py

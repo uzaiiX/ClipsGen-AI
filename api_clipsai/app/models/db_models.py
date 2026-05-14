@@ -84,6 +84,11 @@ class Job(Base):
     size_bytes = Column(BigInteger, nullable=True)
     aspect_ratio = Column(String(10), default="9:16")
 
+    # ── Source metadata (YouTube) ─────────────────────────────────────────────
+    source_type = Column(String(20), default="upload", nullable=False)  # "upload" | "youtube"
+    youtube_url = Column(String(2000), nullable=True)
+    youtube_title = Column(String(500), nullable=True)
+
     # ── Processing results ────────────────────────────────────────────────────
     language = Column(String(20), nullable=True)
     video_duration = Column(Float, nullable=True)

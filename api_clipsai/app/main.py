@@ -51,9 +51,10 @@ app.add_middleware(
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
-from app.routers import auth  # noqa: E402 — imported here to avoid circular import
+from app.routers import auth, youtube  # noqa: E402 — imported here to avoid circular import
 
 app.include_router(auth.router)
+app.include_router(youtube.router)
 app.include_router(upload.router)
 app.include_router(process.router)
 app.include_router(jobs.router)
