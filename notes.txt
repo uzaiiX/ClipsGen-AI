@@ -43,13 +43,18 @@ my acheivement:
 
 [✅] integrate youtube link - that can process youtube videos
 [✅] created new two workflow for youtube 
+[] Fixed the miss matching of clips and their caption file 
 
 [] clips Editor - that include 
-    captions edition, 
-    captions transcribing to other languages, 
-    voice inhancing, 
-    timeline, b-roll, 
-    AI Voices for other translated languages
+    [✅] edit page
+    [✅] captions edition,
+    [] Timeline
+    [] overlay captions on video live preview
+    [] captions transcribing to other languages, 
+    [] voice inhancing, 
+    [] b-roll
+    [] AI Voices for other translated languages
+   
 [] integrate storage system 
 [] Vioce studio - that include
     text to speech,

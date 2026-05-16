@@ -193,6 +193,7 @@ class ClipDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    job_id: str
     index: int
     title: Optional[str] = None
     start_time: Optional[float] = None
@@ -245,3 +246,8 @@ class JobStatusResponse(BaseModel):
     youtube_title: Optional[str] = None
 
     clips: list[ClipDetail] = []
+
+class EditorDataResponse(BaseModel):
+    """Combined clip and captions data for the editor."""
+    clip: ClipDetail
+    captions: Optional[dict] = None

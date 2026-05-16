@@ -193,15 +193,13 @@ def process_youtube_pipeline(self, job_id: str, youtube_url: str, aspect_ratio: 
         cropped_dir = job_manager.cropped_dir(job_id)
         cropped_dir.mkdir(parents=True, exist_ok=True)
         
-        trimmed_clips = sorted(
-            [f for f in output_dir.iterdir() if f.suffix == ".mp4" and f.is_file()]
-        )
-        
         ratio_slug = aspect_ratio.replace(":", "x")
         cropped_list: list[dict] = []
         
-        def crop_worker(clip_data):
-            idx, clip_path = clip_data
+        from pathlib import Path
+        def crop_worker(exp_clip):
+            idx = exp_clip["index"]
+            clip_path = Path(exp_clip["path"])
             stem = clip_path.stem
             out_filename = f"{stem}_{ratio_slug}.mp4"
             out_path = cropped_dir / out_filename
@@ -210,17 +208,17 @@ def process_youtube_pipeline(self, job_id: str, youtube_url: str, aspect_ratio: 
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
             future_to_clip = {
-                executor.submit(crop_worker, (idx, path)): idx 
-                for idx, path in enumerate(trimmed_clips, start=1)
+                executor.submit(crop_worker, exp_clip): exp_clip["index"] 
+                for exp_clip in exported
             }
             completed_count = 0
             for future in concurrent.futures.as_completed(future_to_clip):
                 result = future.result()
                 cropped_list.append(result)
                 completed_count += 1
-                progress = 75 + int((completed_count / max(len(trimmed_clips), 1)) * 15)
+                progress = 75 + int((completed_count / max(len(exported), 1)) * 15)
                 _db_update(db, job_id, progress=progress)
-                _publish(job_id, "cropping", progress, f"Finished cropping {completed_count} of {len(trimmed_clips)} clips…")
+                _publish(job_id, "cropping", progress, f"Finished cropping {completed_count} of {len(exported)} clips…")
 
         cropped_list.sort(key=lambda x: x["index"])
 
@@ -353,19 +351,17 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16", langua
         cropped_dir = job_manager.cropped_dir(job_id)
         cropped_dir.mkdir(parents=True, exist_ok=True)
 
-        trimmed_clips = sorted(
-            [f for f in output_dir.iterdir() if f.suffix == ".mp4" and f.is_file()]
-        )
-
         import concurrent.futures
+        from pathlib import Path
 
         ratio_slug = aspect_ratio.replace(":", "x")
         cropped_list: list[dict] = []
 
-        _publish(job_id, "cropping", 75, f"Cropping {len(trimmed_clips)} clips in parallel…")
+        _publish(job_id, "cropping", 75, f"Cropping {len(exported)} clips in parallel…")
 
-        def crop_worker(clip_data):
-            idx, clip_path = clip_data
+        def crop_worker(exp_clip):
+            idx = exp_clip["index"]
+            clip_path = Path(exp_clip["path"])
             stem = clip_path.stem
             out_filename = f"{stem}_{ratio_slug}.mp4"
             out_path = cropped_dir / out_filename
@@ -381,8 +377,8 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16", langua
         # 4 threads is a good balance for MacBook Air (8 cores).
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
             future_to_clip = {
-                executor.submit(crop_worker, (idx, path)): idx 
-                for idx, path in enumerate(trimmed_clips, start=1)
+                executor.submit(crop_worker, exp_clip): exp_clip["index"] 
+                for exp_clip in exported
             }
             
             completed_count = 0
@@ -392,9 +388,9 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16", langua
                 completed_count += 1
                 
                 # Update progress
-                progress = 75 + int((completed_count / max(len(trimmed_clips), 1)) * 15)
+                progress = 75 + int((completed_count / max(len(exported), 1)) * 15)
                 _db_update(db, job_id, progress=progress)
-                _publish(job_id, "cropping", progress, f"Finished cropping {completed_count} of {len(trimmed_clips)} clips…")
+                _publish(job_id, "cropping", progress, f"Finished cropping {completed_count} of {len(exported)} clips…")
 
         # Sort back by index to maintain order
         cropped_list.sort(key=lambda x: x["index"])

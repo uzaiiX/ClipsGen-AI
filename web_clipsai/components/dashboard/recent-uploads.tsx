@@ -407,7 +407,7 @@ function ClipCard({
               Export
             </a>
           )}
-          <Button variant="outline" size="sm" className="rounded-lg"><PencilIcon className="size-3.5" /> Edit</Button>
+          <Button variant="outline" size="sm" className="rounded-lg"><PencilIcon className="size-3.5" /><Link href={`/my-clips/editor/${clip.id}`}>Edit</Link></Button>
         </div>
       </div>
     </motion.div>

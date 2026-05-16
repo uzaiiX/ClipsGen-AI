@@ -3,8 +3,8 @@ from fastapi import APIRouter, HTTPException
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models.db_models import Job
-from app.models.schemas import ClipDetail, JobStatusResponse
+from app.models.db_models import Clip, Job
+from app.models.schemas import ClipDetail, EditorDataResponse, JobStatusResponse
 from app.utils.job import job_manager
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -80,6 +80,47 @@ def reset_job(job_id: str) -> JobStatusResponse:
     updated_job = job_manager.get_job(job_id)
 
     return _build_status_response(job_id, updated_job)
+
+
+@router.get("/clips/{clip_id}", response_model=ClipDetail)
+def get_clip_detail(clip_id: str) -> ClipDetail:
+    """Return metadata for a single clip by its ID."""
+    db = SessionLocal()
+    try:
+        clip = db.query(Clip).filter(Clip.id == clip_id).first()
+        if not clip:
+            raise HTTPException(status_code=404, detail="Clip not found")
+        return ClipDetail.model_validate(clip)
+    finally:
+        db.close()
+
+
+@router.get("/clips/{clip_id}/editor", response_model=EditorDataResponse)
+def get_clip_editor_data(clip_id: str) -> EditorDataResponse:
+    """
+    Return both clip metadata and word-level captions content for the editor.
+    """
+    db = SessionLocal()
+    try:
+        clip = db.query(Clip).filter(Clip.id == clip_id).first()
+        if not clip:
+            raise HTTPException(status_code=404, detail="Clip not found")
+
+        # Load captions from disk if they exist
+        captions = None
+        if clip.captions_filename:
+            import json
+            captions_path = job_manager.output_dir(clip.job_id) / clip.captions_filename
+            if captions_path.exists():
+                with open(captions_path, "r") as f:
+                    captions = json.load(f)
+
+        return EditorDataResponse(
+            clip=ClipDetail.model_validate(clip),
+            captions=captions
+        )
+    finally:
+        db.close()
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
