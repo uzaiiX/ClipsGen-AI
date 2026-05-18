@@ -43,12 +43,12 @@ my acheivement:
 
 [✅] integrate youtube link - that can process youtube videos
 [✅] created new two workflow for youtube 
-[] Fixed the miss matching of clips and their caption file 
+[✅] Fixed the miss matching of clips and their caption file 
 
 [] clips Editor - that include 
     [✅] edit page
     [✅] captions edition,
-    [] Timeline
+    [✅] Timeline
     [] overlay captions on video live preview
     [] captions transcribing to other languages, 
     [] voice inhancing, 

@@ -7,7 +7,7 @@ import { Smartphone, Music, ChevronDown, Monitor, Maximize2, RefreshCw, Play } f
 import { cn } from "@/lib/utils";
 
 export function VideoPlayer() {
-  const { clip, setCurrentTime, isPlaying, setIsPlaying } = useEditorStore();
+  const { clip, currentTime, setCurrentTime, isPlaying, setIsPlaying } = useEditorStore();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -29,6 +29,38 @@ export function VideoPlayer() {
       video.pause();
     }
   }, [isPlaying]);
+
+  // Sync video time when store currentTime changes (e.g., clicking on timeline)
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    // Only update if the difference is significant to avoid fighting with natural playing time updates
+    if (Math.abs(video.currentTime - currentTime) > 0.15) {
+      video.currentTime = currentTime;
+    }
+  }, [currentTime]);
+
+  // Butter-smooth 60fps playhead updates using requestAnimationFrame when playing
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isPlaying) return;
+
+    let rafId: number;
+
+    const updateTimeSmoothly = () => {
+      if (videoRef.current && isPlaying) {
+        setCurrentTime(videoRef.current.currentTime);
+        rafId = requestAnimationFrame(updateTimeSmoothly);
+      }
+    };
+
+    rafId = requestAnimationFrame(updateTimeSmoothly);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [isPlaying, setCurrentTime]);
 
   const handleTimeUpdate = () => {
     if (videoRef.current) {
