@@ -49,10 +49,14 @@ my acheivement:
     [✅] edit page
     [✅] captions edition,
     [✅] Timeline
-    [] overlay captions on video live preview
-    [] captions transcribing to other languages, 
-    [] voice inhancing, 
+    [✅] overlay captions on video live preview
+    [✅] Pre sets styling templetes for captions overlay on video
+    [✅] uploading assets and overlaying on video with full control (increase decrease sizing, croping, moving, rotating,) full canvas based control
     [] b-roll
+    [] trimming, adding affects, transitions, 
+    [] music, sound effects, 
+    [] voice inhancing
+    [] captions transcribing to other languages
     [] AI Voices for other translated languages
    
 [] integrate storage system 

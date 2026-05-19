@@ -25,7 +25,7 @@ const tabs = [
   { id: "templates", icon: LayoutTemplate, label: "Templates" },
   { id: "style", icon: Palette, label: "Style" },
   { id: "captions", icon: Captions, label: "Captions" },
-  { id: "upload", icon: CloudUpload, label: "Uploads" },
+  { id: "uploads", icon: CloudUpload, label: "Uploads" },
   { id: "elements", icon: Component, label: "Elements" },
   { id: "b-roll", icon: Film, label: "B-Roll" },
   { id: "text", icon: Type, label: "Text" },

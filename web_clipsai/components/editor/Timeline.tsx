@@ -5,31 +5,33 @@ import { useState, useRef, useEffect } from "react";
 import {
   Play,
   Pause,
-  SkipBack,
-  SkipForward,
   Volume2,
-  Plus,
-  Mic,
-  Layers,
-  Scissors,
-  Split,
-  Search,
-  Type,
-  Lock,
-  Eye,
-  VolumeX,
-  Undo2,
-  Redo2,
   Trash2,
   Film,
   ZoomIn,
   ZoomOut,
-  TableColumnsSplit
+  TableColumnsSplit,
+  Type,
+  Eye,
+  Layers,
+  Image as ImageIcon
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Timeline() {
-  const { clip, captions, currentTime, isPlaying, setIsPlaying, setCurrentTime } = useEditorStore();
+  const {
+    clip,
+    captions,
+    currentTime,
+    isPlaying,
+    setIsPlaying,
+    setCurrentTime,
+    overlays,
+    selectedOverlayId,
+    setSelectedOverlayId,
+    updateOverlay,
+    deleteOverlay
+  } = useEditorStore();
 
   const [zoomLevel, setZoomLevel] = useState(50); // pixels per second
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -37,6 +39,15 @@ export function Timeline() {
   const duration = clip?.duration || 60; // fallback to 60 if null for testing
   const pixelsPerSecond = zoomLevel;
   const totalWidth = duration * pixelsPerSecond;
+
+  // Active overlay translation dragging state
+  const [activeTimelineAction, setActiveTimelineAction] = useState<{
+    type: "drag" | "resize-left" | "resize-right";
+    overlayId: string;
+    startX: number;
+    startOverlayStart: number;
+    startOverlayEnd: number;
+  } | null>(null);
 
   // Auto-scroll timeline when playing
   useEffect(() => {
@@ -46,7 +57,6 @@ export function Timeline() {
       const padding = 100; // pixels before edge to trigger scroll
 
       if (playheadX > container.scrollLeft + container.clientWidth - padding) {
-        // Direct scrollLeft assignment bypasses smooth scroll animation queue to prevent locking at 60fps
         container.scrollLeft = playheadX - container.clientWidth / 2;
       } else if (playheadX < container.scrollLeft) {
         container.scrollLeft = Math.max(0, playheadX - padding);
@@ -71,13 +81,11 @@ export function Timeline() {
       if (!container) return;
 
       const rect = container.getBoundingClientRect();
-      // Calculate coordinates relative to the scroll container's viewport, then adjust for scrollLeft
       const x = clientX - rect.left + container.scrollLeft;
       const newTime = Math.max(0, Math.min(x / pixelsPerSecond, duration));
       setCurrentTime(newTime);
     };
 
-    // Scrub immediately on mouse down
     updateTimeFromEvent(e.clientX);
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
@@ -95,14 +103,121 @@ export function Timeline() {
     window.addEventListener("mouseup", handleMouseUp);
   };
 
+  // Drag start handlers
+  const handleOverlayDragStart = (e: React.MouseEvent, overlay: any) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedOverlayId(overlay.id);
+    setActiveTimelineAction({
+      type: "drag",
+      overlayId: overlay.id,
+      startX: e.clientX,
+      startOverlayStart: overlay.start,
+      startOverlayEnd: overlay.end
+    });
+  };
+
+  const handleOverlayResizeLeftStart = (e: React.MouseEvent, overlay: any) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedOverlayId(overlay.id);
+    setActiveTimelineAction({
+      type: "resize-left",
+      overlayId: overlay.id,
+      startX: e.clientX,
+      startOverlayStart: overlay.start,
+      startOverlayEnd: overlay.end
+    });
+  };
+
+  const handleOverlayResizeRightStart = (e: React.MouseEvent, overlay: any) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedOverlayId(overlay.id);
+    setActiveTimelineAction({
+      type: "resize-right",
+      overlayId: overlay.id,
+      startX: e.clientX,
+      startOverlayStart: overlay.start,
+      startOverlayEnd: overlay.end
+    });
+  };
+
+  // Drag translation updates pointer sync
+  useEffect(() => {
+    if (!activeTimelineAction) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const deltaX = e.clientX - activeTimelineAction.startX;
+      const deltaTime = deltaX / pixelsPerSecond;
+
+      const overlay = overlays.find((o) => o.id === activeTimelineAction.overlayId);
+      if (!overlay) return;
+
+      if (activeTimelineAction.type === "drag") {
+        const durationLength = activeTimelineAction.startOverlayEnd - activeTimelineAction.startOverlayStart;
+        let newStart = activeTimelineAction.startOverlayStart + deltaTime;
+        let newEnd = newStart + durationLength;
+
+        if (newStart < 0) {
+          newStart = 0;
+          newEnd = durationLength;
+        }
+        if (newEnd > duration) {
+          newEnd = duration;
+          newStart = duration - durationLength;
+        }
+
+        updateOverlay(activeTimelineAction.overlayId, { start: newStart, end: newEnd });
+      } else if (activeTimelineAction.type === "resize-left") {
+        let newStart = activeTimelineAction.startOverlayStart + deltaTime;
+        newStart = Math.max(0, Math.min(newStart, activeTimelineAction.startOverlayEnd - 0.2));
+        updateOverlay(activeTimelineAction.overlayId, { start: newStart });
+      } else if (activeTimelineAction.type === "resize-right") {
+        let newEnd = activeTimelineAction.startOverlayEnd + deltaTime;
+        newEnd = Math.max(activeTimelineAction.startOverlayStart + 0.2, Math.min(newEnd, duration));
+        updateOverlay(activeTimelineAction.overlayId, { end: newEnd });
+      }
+    };
+
+    const handlePointerUp = () => {
+      setActiveTimelineAction(null);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, [activeTimelineAction, pixelsPerSecond, duration, overlays, updateOverlay]);
+
   return (
-    <div className="h-[230px] shrink-0 flex flex-col bg-white border-t border-gray-200">
+    <div
+      className={cn(
+        "shrink-0 flex flex-col bg-white border-t border-gray-200 transition-all duration-300",
+        overlays.length > 0 ? "h-[250px]" : "h-[220px]"
+      )}
+    >
       {/* ── Toolbar ────────────────────────────────────────────────────────── */}
-      <div className="h-12 px-4 flex items-center justify-between border-b border-gray-100 bg-[#f8f9fa]">
+      <div className="h-12 px-4 flex items-center justify-between border-b border-gray-100 bg-[#f8f9fa] shrink-0">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1">
-            <button className="p-1.5 transition-colors" title="Split"><TableColumnsSplit className="size-4" /></button>
-            <button className="p-1.5 transition-colors text-gray-400" title="Delete"><Trash2 className="size-4" /></button>
+            <button className="p-1.5 text-gray-400 cursor-not-allowed hover:bg-gray-100 rounded" title="Split"><TableColumnsSplit className="size-4" /></button>
+            <button
+              onClick={() => selectedOverlayId && deleteOverlay(selectedOverlayId)}
+              className={cn(
+                "p-1.5 rounded transition-all cursor-pointer",
+                selectedOverlayId
+                  ? "text-red-500 hover:bg-red-50 hover:text-red-600 active:scale-95"
+                  : "text-gray-300 cursor-not-allowed"
+              )}
+              disabled={!selectedOverlayId}
+              title="Delete Selected Overlay Block"
+            >
+              <Trash2 className="size-4" />
+            </button>
           </div>
         </div>
 
@@ -110,14 +225,14 @@ export function Timeline() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => setIsPlaying(!isPlaying)}
-              className="size-9 flex items-center justify-center rounded-full bg-black text-white cursor-pointer transition-transform hover:scale-105 active:scale-95"
+              className="size-9 flex items-center justify-center rounded-full bg-black text-white cursor-pointer transition-transform hover:scale-105 active:scale-95 shadow-md shadow-black/10"
             >
               {isPlaying ? <Pause className="size-4" /> : <Play className="size-4 ml-0.5" />}
             </button>
-            <div className="text-[13px] font-mono">
-              <span className=" font-medium">{formatTime(currentTime)}</span>
-              <span className="text-black mx-1">/</span>
-              <span className="text-gray-400">{formatTime(duration)}</span>
+            <div className="text-[13px] font-mono select-none">
+              <span className="font-semibold text-black">{formatTime(currentTime)}</span>
+              <span className="text-gray-300 mx-1">/</span>
+              <span className="text-gray-400 font-medium">{formatTime(duration)}</span>
             </div>
           </div>
         </div>
@@ -126,7 +241,7 @@ export function Timeline() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setZoomLevel(Math.max(10, zoomLevel - 10))}
-              className="p-1.5 hover:bg-primary/70 cursor-pointer rounded transition-colors"
+              className="p-1.5 hover:bg-gray-100 cursor-pointer rounded transition-colors text-gray-600"
               title="Zoom Out"
             >
               <ZoomOut className="size-4" />
@@ -136,7 +251,7 @@ export function Timeline() {
             </div>
             <button
               onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))}
-              className="p-1.5 hover:bg-primary/70 cursor-pointer rounded transition-colors"
+              className="p-1.5 hover:bg-gray-100 cursor-pointer rounded transition-colors text-gray-600"
               title="Zoom In"
             >
               <ZoomIn className="size-4" />
@@ -148,28 +263,25 @@ export function Timeline() {
       {/* ── Timeline Tracks ───────────────────────────────────────────────── */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Labels */}
-        <div className="w-14 shrink-0 flex flex-col z-10 border-r border-gray-200 bg-[#f8f9fa]">
-          <div className="h-8 border-b border-gray-200" /> {/* Time ruler spacer */}
-          <div className="flex-1 overflow-y-auto scrollbar-hide py-2 space-y-1">
-            <div className="h-16 flex flex-col justify-center gap-1">
-              <div className="flex items-center justify-around">
-                <div className="flex items-center gap-2">
-                  <Type className="size-3.5 text-purple-400" />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Eye className="size-6 text-gray-500 hover:bg-gray-300 p-1 rounded cursor-pointer" />
-                </div>
-              </div>
+        <div className="w-[64px] shrink-0 flex flex-col z-10 border-r border-gray-200 bg-[#f8f9fa]">
+          <div className="h-10 border-b border-gray-200" /> {/* Time ruler spacer */}
+          <div className="flex-1 flex flex-col py-1 space-y-1.5">
+            {/* Captions Label */}
+            <div className="h-14 flex flex-col justify-center items-center gap-1 border-b border-gray-100">
+              <Type className="size-4 text-purple-400" />
+              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Captions</span>
             </div>
-            <div className="h-16 flex flex-col justify-center gap-1 ">
-              <div className="flex items-center justify-around">
-                <div className="flex items-center gap-2">
-                  <Film className="size-3.5 text-purple-400" />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Volume2 className="size-6 text-gray-500 hover:bg-gray-300 p-1 rounded cursor-pointer" />
-                </div>
+            {/* Overlays Label */}
+            {overlays.length > 0 && (
+              <div className="h-14 flex flex-col justify-center items-center gap-1 border-b border-gray-100">
+                <Layers className="size-4 text-[#00E5FF]" />
+                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Overlays</span>
               </div>
+            )}
+            {/* Video Label */}
+            <div className="h-14 flex flex-col justify-center items-center gap-1">
+              <Film className="size-4 text-gray-400" />
+              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Video</span>
             </div>
           </div>
         </div>
@@ -179,7 +291,7 @@ export function Timeline() {
           className="flex-1 relative overflow-x-auto overflow-y-hidden no-scrollbar bg-[#fcfcfd]"
           ref={scrollRef}
           style={{
-            backgroundImage: "linear-gradient(to right, rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px)",
+            backgroundImage: "linear-gradient(to right, rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.02) 1px, transparent 1px)",
             backgroundSize: "20px 20px"
           }}
         >
@@ -197,17 +309,17 @@ export function Timeline() {
                   className="absolute bottom-0 flex flex-col items-center"
                   style={{ left: `${i * pixelsPerSecond}px`, transform: 'translateX(-50%)' }}
                 >
-                  <span className="text-[10px] text-gray-500 mb-1.5 font-mono select-none">{formatTime(i)}</span>
-                  <div className="h-2 w-[1px] bg-gray-300" />
+                  <span className="text-[9px] text-gray-400 mb-1.5 font-mono select-none">{formatTime(i)}</span>
+                  <div className="h-2 w-[1px] bg-gray-200" />
                 </div>
               ))}
-              {/* Minor ticks (half seconds if zoomed in enough) */}
+              {/* Minor ticks */}
               {pixelsPerSecond >= 80 && Array.from({ length: Math.ceil(duration) * 2 }).map((_, i) => {
-                if (i % 2 === 0) return null; // Skip full seconds
+                if (i % 2 === 0) return null;
                 return (
                   <div
                     key={`minor-${i}`}
-                    className="absolute bottom-0 h-1 w-[1px] bg-gray-200"
+                    className="absolute bottom-0 h-1.5 w-[1px] bg-gray-200"
                     style={{ left: `${(i / 2) * pixelsPerSecond}px`, transform: 'translateX(-50%)' }}
                   />
                 )
@@ -215,26 +327,24 @@ export function Timeline() {
             </div>
 
             {/* Tracks Container */}
-            <div className="flex-1 relative py-2 space-y-1">
+            <div className="flex-1 relative py-1 space-y-1.5 overflow-y-auto no-scrollbar">
               {/* Captions Track */}
               <div className="h-14 relative group">
-                {/* Track background */}
-                <div className="absolute inset-0 bg-gray-500/2 group-hover:bg-gray-500/4 transition-colors border-b border-gray-100" />
-
+                <div className="absolute inset-0 bg-purple-500/[0.01] group-hover:bg-purple-500/[0.03] transition-colors border-b border-gray-100" />
                 {captions?.words.map((word, i) => {
                   const isActive = currentTime >= word.start && currentTime <= word.end;
                   return (
                     <div
                       key={i}
                       className={cn(
-                        "absolute top-1.5 bottom-1.5 rounded-md flex items-center justify-center px-1.5 text-[11px] font-medium truncate transition-all cursor-pointer border",
+                        "absolute top-2 bottom-2 rounded-md flex items-center justify-center px-1 text-[10px] font-semibold truncate transition-all cursor-pointer border select-none",
                         isActive
-                          ? "bg-[#00E5FF] text-black border-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.4)] scale-105 z-10"
-                          : "bg-white text-gray-700 border-gray-200 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900"
+                          ? "bg-purple-600 text-white border-purple-600 shadow-[0_0_10px_rgba(147,51,234,0.4)] scale-105 z-10"
+                          : "bg-white text-gray-600 border-gray-200 hover:border-purple-300 hover:text-purple-700"
                       )}
                       style={{
                         left: `${word.start * pixelsPerSecond}px`,
-                        width: `${Math.max((word.end - word.start) * pixelsPerSecond, 4)}px`
+                        width: `${Math.max((word.end - word.start) * pixelsPerSecond, 6)}px`
                       }}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -247,17 +357,72 @@ export function Timeline() {
                 })}
               </div>
 
+              {/* Overlays Track */}
+              {overlays.length > 0 && (
+                <div className="h-14 relative group border-b border-gray-100">
+                  <div className="absolute inset-0 bg-[#00E5FF]/[0.01] group-hover:bg-[#00E5FF]/[0.03] transition-colors" />
+                  {overlays.map((overlay) => {
+                    const isSelected = selectedOverlayId === overlay.id;
+                    const isCurrentlyVisible = currentTime >= overlay.start && currentTime <= overlay.end;
+
+                    return (
+                      <div
+                        key={overlay.id}
+                        className={cn(
+                          "absolute top-2 bottom-2 rounded-lg flex items-center justify-between transition-all select-none border",
+                          isSelected
+                            ? "bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.3)] z-20 scale-[1.02]"
+                            : isCurrentlyVisible
+                              ? "bg-gray-100 text-gray-800 border-[#00E5FF]/30 hover:border-[#00E5FF]"
+                              : "bg-white text-gray-700 border-gray-200 hover:border-gray-400"
+                        )}
+                        style={{
+                          left: `${overlay.start * pixelsPerSecond}px`,
+                          width: `${Math.max((overlay.end - overlay.start) * pixelsPerSecond, 16)}px`
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedOverlayId(overlay.id);
+                        }}
+                      >
+                        {/* Left boundary resize handle */}
+                        <div
+                          onMouseDown={(e) => handleOverlayResizeLeftStart(e, overlay)}
+                          className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-[#00E5FF]/30 active:bg-[#00E5FF]/50 rounded-l transition-colors z-30 shrink-0"
+                          title="Drag to resize start time"
+                        />
+
+                        {/* Main drag area */}
+                        <div
+                          onMouseDown={(e) => handleOverlayDragStart(e, overlay)}
+                          className="flex-1 h-full flex items-center gap-1.5 px-3 min-w-0 cursor-grab active:cursor-grabbing text-[10px] font-bold"
+                        >
+                          <ImageIcon className="size-3.5 shrink-0 text-gray-500 group-hover:text-inherit" />
+                          <span className="truncate pr-1.5 select-none">{overlay.name}</span>
+                        </div>
+
+                        {/* Right boundary resize handle */}
+                        <div
+                          onMouseDown={(e) => handleOverlayResizeRightStart(e, overlay)}
+                          className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-[#00E5FF]/30 active:bg-[#00E5FF]/50 rounded-r transition-colors z-30 shrink-0"
+                          title="Drag to resize end time"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Video Track */}
-              <div className="h-16 relative group">
-                <div className="absolute inset-0 bg-purple-500/5 group-hover:bg-purple-500/10 transition-colors" />
+              <div className="h-14 relative group">
+                <div className="absolute inset-0 bg-gray-500/[0.01] group-hover:bg-gray-500/[0.03] transition-colors" />
                 <div
-                  className="absolute top-1 bottom-1 rounded-md bg-accent-foreground/90 overflow-hidden flex items-center"
+                  className="absolute top-2 bottom-2 rounded-md bg-gray-900 border border-gray-800 overflow-hidden flex items-center"
                   style={{ left: 0, width: `${totalWidth}px` }}
                 >
-                  {/* Filmstrip simulation based on width */}
                   {Array.from({ length: Math.ceil(totalWidth / 64) }).map((_, i) => (
-                    <div key={i} className="h-full w-16 shrink-0 border-r border-purple-500/10 bg-purple-500/4 flex items-center justify-center opacity-80">
-                      <Film className="size-5 text-purple-400/20" />
+                    <div key={i} className="h-full w-16 shrink-0 border-r border-white/5 bg-white/[0.01] flex items-center justify-center opacity-40">
+                      <Film className="size-4 text-gray-500" />
                     </div>
                   ))}
                 </div>
@@ -266,7 +431,7 @@ export function Timeline() {
 
             {/* Playhead */}
             <div
-              className="absolute top-0 bottom-0 left-0 w-[1px] bg-[#00E5FF] z-30 pointer-events-none shadow-[0_0_10px_rgba(0,229,255,0.5)]"
+              className="absolute top-0 bottom-0 left-0 w-[1.5px] bg-[#00E5FF] z-30 pointer-events-none shadow-[0_0_12px_rgba(0,229,255,0.6)]"
               style={{
                 transform: `translate3d(${currentTime * pixelsPerSecond}px, 0, 0)`,
                 willChange: "transform"

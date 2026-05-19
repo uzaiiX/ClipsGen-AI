@@ -228,7 +228,7 @@ export default function MyClipsPage() {
     setUploadState({ stage: "submitting_youtube" });
 
     try {
-      const res = await api.post("/youtube/submit", {
+      const res: any = await api.post("/youtube/submit", {
         youtube_url: url,
         aspect_ratio: aspectRatio,
         language: language,

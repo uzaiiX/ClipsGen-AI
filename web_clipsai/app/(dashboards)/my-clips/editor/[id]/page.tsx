@@ -9,6 +9,9 @@ import { EditorNavbar } from "@/components/editor/EditorNavbar";
 import { VideoPlayer } from "@/components/editor/VideoPlayer";
 import { Timeline } from "@/components/editor/Timeline";
 import { CaptionsTab } from "@/components/editor/CaptionsTab";
+import { TemplatesTab } from "@/components/editor/TemplatesTab";
+import { StyleTab } from "@/components/editor/StyleTab";
+import { UploadsTab } from "@/components/editor/UploadsTab";
 import { Loader2, AlertCircle } from "lucide-react";
 
 export default function EditorPage() {
@@ -16,6 +19,18 @@ export default function EditorPage() {
     const { setClip, setCaptions, reset, activeTab, setActiveTab } = useEditorStore();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // Bulletproof Font Loader
+    useEffect(() => {
+        const linkId = "google-fonts-clipsai";
+        if (!document.getElementById(linkId)) {
+            const link = document.createElement("link");
+            link.id = linkId;
+            link.rel = "stylesheet";
+            link.href = "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,900;1,900&family=Outfit:wght@800;900&family=Space+Grotesk:wght@700&family=Anton&family=Fira+Code:wght@700&family=Rubik+Mono+One&family=Lexend+Deca:wght@800&display=swap";
+            document.head.appendChild(link);
+        }
+    }, []);
 
     useEffect(() => {
         async function loadData() {
@@ -80,9 +95,12 @@ export default function EditorPage() {
                 {/* Left: Icons Sidebar */}
                 <EditorSidebar />
                 {/* Left Panel (Active Tab Content) */}
-                <div className="w-[320px] shrink-0 bg-[#1A1A1A] text-white">
+                <div className="w-[320px] shrink-0 bg-[#1A1A1A] text-white flex flex-col overflow-hidden border-r border-white/5">
                     {activeTab === "captions" && <CaptionsTab />}
-                    {activeTab !== "captions" && (
+                    {activeTab === "templates" && <TemplatesTab />}
+                    {activeTab === "style" && <StyleTab />}
+                    {activeTab === "uploads" && <UploadsTab />}
+                    {activeTab !== "captions" && activeTab !== "templates" && activeTab !== "style" && activeTab !== "uploads" && (
                         <div className="flex-1 flex flex-col items-center justify-center p-10 text-center opacity-20">
                             <div className="size-16 rounded-2xl bg-white/5 mb-4" />
                             <p className="text-[11px] font-medium uppercase tracking-widest">{activeTab}</p>
