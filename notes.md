@@ -140,3 +140,45 @@ A timeline that displays video, audio, text transcripts, and visual graphics sim
 - **Compute-Based Add-ons:** A pay-as-you-go credit system for heavy AI tasks like instant video translation or deep-fake avatar generatio
 
 =============================================================================
+
+
+
+What you run
+Mac (this machine)
+Terminal 1 — backend (repo root, where docker-compose.yml is):
+
+cd /Users/mac/Developer/clipsAI
+docker compose up
+If Docker rebuilds, a line like No matching distribution found for torchcodec==0.7.0 followed by skipped is expected on Apple Silicon. It is not a failed build.
+
+Terminal 2 — frontend:
+
+cd /Users/mac/Developer/clipsAI/web_clipsai
+npm install
+npm run dev
+What	URL
+App
+http://localhost:3000
+API
+http://localhost:8000
+API docs
+http://localhost:8000/docs
+You do not need python on the Mac.
+
+Windows laptop (this is the point of Docker)
+Install Docker Desktop (WSL2) and Node 20. Do not pip install the API on Windows.
+
+In PowerShell or Git Bash, from the cloned repo root:
+
+cd path\to\clipsAI
+copy api_clipsai\.env.example api_clipsai\.env
+REM fill keys in api_clipsai\.env
+docker compose up --build
+Other terminal:
+
+cd path\to\clipsAI\web_clipsai
+npm install
+npm run dev
+Same URLs: http://localhost:3000 and http://localhost:8000.
+
+On Windows Docker (linux/amd64) torchcodec 0.7.0 usually does install. Either way, Postgres, Redis, FFmpeg, Torch, and YOLO stay inside containers so the laptop does not fight Python wheels.

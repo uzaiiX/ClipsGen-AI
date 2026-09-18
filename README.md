@@ -646,6 +646,8 @@ Open http://localhost:3000 — API http://localhost:8000.
 
 This does **not** replace the host venv workflow. Compose overrides `DATABASE_URL` and `REDIS_URL` so [api_clipsai/.env](api_clipsai/.env) can keep `localhost` for non-Docker runs. Postgres and Redis are **not** published on 5432/6379 (no clash with Homebrew). The API is `localhost:8000`. Cropping uses `YOLO_DEVICE=cpu`.
 
+Run **from the repo root** (the folder that contains `docker-compose.yml`). You do not need host Python, Postgres, Redis, or FFmpeg.
+
 ```bash
 # 1. Secrets (never committed)
 cp api_clipsai/.env.example api_clipsai/.env
@@ -654,12 +656,16 @@ cp api_clipsai/.env.example api_clipsai/.env
 # 2. Backend: Postgres + Redis + API + Celery
 docker compose up --build
 # first build downloads Torch/YOLO — several minutes and a few GB
+# Apple Silicon: torchcodec 0.7.0 has no linux/arm64 wheel and is skipped
+# (unused at runtime; transcription is AssemblyAI).
 
-# 3. Frontend (host)
+# 3. Frontend (host) — other terminal
 cd web_clipsai && npm install && npm run dev
 ```
 
-Open http://localhost:3000. Stop a host `fastapi run` / Celery process if port 8000 is already taken.
+Open http://localhost:3000. API: http://localhost:8000 (docs: http://localhost:8000/docs). Stop a host `fastapi run` / Celery process if port 8000 is already taken.
+
+Windows laptop: install Docker Desktop (WSL2 backend), clone the repo, run the same `docker compose up --build` from the repo root. Do not `pip install` the API on the host.
 
 Useful:
 

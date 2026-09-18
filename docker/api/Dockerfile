@@ -21,13 +21,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY api_clipsai/requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip \
-    && pip install -r /app/requirements.txt \
-    && pip install ultralytics opencv-python-headless
+COPY docker/api/install-python-deps.sh /tmp/install-python-deps.sh
+# Strip CRLF so Windows checkouts still run this script.
+RUN sed -i 's/\r$//' /tmp/install-python-deps.sh && sh /tmp/install-python-deps.sh
 
 COPY api_clipsai/ /app/
 COPY docker/api/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
 EXPOSE 8000
 
