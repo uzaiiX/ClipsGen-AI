@@ -251,3 +251,42 @@ class EditorDataResponse(BaseModel):
     """Combined clip and captions data for the editor."""
     clip: ClipDetail
     captions: Optional[dict] = None
+    editor_state: Optional[dict[str, Any]] = None
+
+
+class EditorStatePayload(BaseModel):
+    """EditorStateV1 contract — extra fields allowed so the UI can evolve without a migration."""
+    model_config = ConfigDict(extra="allow")
+
+    version: int
+    clipId: str
+    updatedAt: Optional[str] = None
+    trim: dict[str, Any]
+    metadata: dict[str, Any]
+    captions: dict[str, Any]
+    overlays: dict[str, Any]
+    audio: dict[str, Any]
+
+
+class EditorAssetResponse(BaseModel):
+    id: str
+    name: str
+    url: str
+    storageKey: str
+    type: str
+    size: int
+
+
+class EditorExportStartResponse(BaseModel):
+    task_id: str
+    export_status: str
+    message: str
+
+
+class EditorExportStatusResponse(BaseModel):
+    status: str
+    progress: int = 0
+    message: str = ""
+    download_url: Optional[str] = None
+    error: Optional[str] = None
+    filename: Optional[str] = None

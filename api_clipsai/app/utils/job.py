@@ -67,6 +67,16 @@ class JobManager:
     def cropped_dir(self, job_id: str) -> Path:
         return self.job_dir(job_id) / "output" / "cropped"
 
+    def editor_assets_dir(self, job_id: str) -> Path:
+        path = self.job_dir(job_id) / "editor-assets"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def rendered_dir(self, job_id: str) -> Path:
+        path = self.output_dir(job_id) / "rendered"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
     def _write_job(self, job_id: str, data: dict[str, Any]) -> None:
         job_file = self.base_dir / job_id / "job.json"
         with open(job_file, "w", encoding="utf-8") as f:

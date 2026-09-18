@@ -1,7 +1,8 @@
 """
 Download endpoints for clip outputs.
 
-All files are served directly from the job's upload directory on disk.
+ASSET_STORAGE=local serves files from the job upload directory.
+ASSET_STORAGE=r2 redirects to a presigned R2 URL when the object exists.
 No authentication is added here — add middleware at the gateway layer if needed.
 
 Available routes:
@@ -12,11 +13,13 @@ Available routes:
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, Union
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
+from app.services import storage as r2
 from app.utils.job import job_manager
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
@@ -25,6 +28,22 @@ router = APIRouter(prefix="/downloads", tags=["downloads"])
 
 _VIDEO_MIME = "video/mp4"
 _JSON_MIME = "application/json"
+_MIME_BY_EXT = {
+    ".mp4": "video/mp4",
+    ".json": "application/json",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+}
 
 
 def _require_job_dir(job_id: str) -> Path:
@@ -34,17 +53,63 @@ def _require_job_dir(job_id: str) -> Path:
     return job_manager.job_dir(job_id)
 
 
-def _safe_file(directory: Path, filename: str, label: str) -> Path:
-    """Resolve the path and make sure it stays inside *directory* (no path traversal)."""
+def _attachment_disposition(filename: str) -> str:
+    safe = filename.replace('"', "").replace("\r", "").replace("\n", "")
+    return f"attachment; filename=\"{safe}\"; filename*=UTF-8''{quote(safe)}"
+
+
+def _local_file(directory: Path, filename: str) -> Optional[Path]:
     path = (directory / filename).resolve()
-    if not path.is_relative_to(directory.resolve()):
-        raise HTTPException(status_code=400, detail="Invalid filename.")
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"{label} '{filename}' not found for this job.",
+    if path.is_relative_to(directory.resolve()) and path.is_file() and path.stat().st_size > 0:
+        return path
+    return None
+
+
+def _serve_job_file(
+    job_id: str,
+    relative: str,
+    filename: str,
+    media_type: str,
+    label: str,
+    directory: Path,
+) -> Union[RedirectResponse, FileResponse]:
+    """Playback: local file if present, otherwise a short-lived R2 URL."""
+    path = _local_file(directory, filename)
+    if path is not None:
+        return FileResponse(path=path, media_type=media_type, filename=filename)
+    key = r2.key_for(job_id, relative)
+    if r2.enabled() and r2.object_exists(key):
+        url = r2.presigned_get(key)
+        if url:
+            return RedirectResponse(url, status_code=302)
+    raise HTTPException(status_code=404, detail=f"{label} '{filename}' not found for this job.")
+
+
+def _serve_attachment(
+    job_id: str,
+    relative: str,
+    filename: str,
+    media_type: str,
+    label: str,
+    directory: Path,
+) -> Union[FileResponse, StreamingResponse]:
+    """Force a file download (no new-tab playback). Prefer local, else stream from R2."""
+    path = _local_file(directory, filename)
+    if path is not None:
+        return FileResponse(
+            path=path,
+            media_type=media_type,
+            filename=filename,
+            content_disposition_type="attachment",
         )
-    return path
+    key = r2.key_for(job_id, relative)
+    if r2.enabled() and r2.object_exists(key):
+        chunks, size = r2.stream_object(key)
+        headers = {"Content-Disposition": _attachment_disposition(filename)}
+        if size:
+            headers["Content-Length"] = str(size)
+        return StreamingResponse(chunks, media_type=media_type, headers=headers)
+    raise HTTPException(status_code=404, detail=f"{label} '{filename}' not found for this job.")
 
 
 # ── List all downloads for a job ─────────────────────────────────────────────
@@ -63,36 +128,60 @@ def list_downloads(job_id: str) -> dict[str, Any]:
     """
     _require_job_dir(job_id)
 
-    output_dir = job_manager.output_dir(job_id)
-    cropped_dir = job_manager.cropped_dir(job_id)
-
     clips: list[dict] = []
     captions: list[dict] = []
     cropped: list[dict] = []
 
-    if output_dir.exists():
-        for f in sorted(output_dir.iterdir()):
-            if f.suffix == ".mp4" and f.is_file():
-                clips.append({
-                    "filename": f.name,
-                    "size_bytes": f.stat().st_size,
-                    "download_url": f"/downloads/{job_id}/clips/{f.name}",
-                })
-            elif f.suffix == ".json" and f.is_file():
-                captions.append({
-                    "filename": f.name,
-                    "size_bytes": f.stat().st_size,
-                    "download_url": f"/downloads/{job_id}/captions/{f.name}",
-                })
-
-    if cropped_dir.exists():
-        for f in sorted(cropped_dir.iterdir()):
-            if f.suffix == ".mp4" and f.is_file():
+    if r2.enabled():
+        prefix = f"{job_id}/output/"
+        for key, size in r2.list_keys(prefix):
+            rel = key[len(f"{job_id}/") :] if key.startswith(f"{job_id}/") else key
+            name = Path(key).name
+            if rel.startswith("output/cropped/") and name.endswith(".mp4"):
                 cropped.append({
-                    "filename": f.name,
-                    "size_bytes": f.stat().st_size,
-                    "download_url": f"/downloads/{job_id}/cropped/{f.name}",
+                    "filename": name,
+                    "size_bytes": size,
+                    "download_url": f"/downloads/{job_id}/cropped/{name}",
                 })
+            elif rel.startswith("output/rendered/"):
+                continue
+            elif rel.startswith("output/") and "/" not in rel[len("output/"):] and name.endswith(".mp4"):
+                clips.append({
+                    "filename": name,
+                    "size_bytes": size,
+                    "download_url": f"/downloads/{job_id}/clips/{name}",
+                })
+            elif rel.startswith("output/") and "/" not in rel[len("output/"):] and name.endswith(".json"):
+                captions.append({
+                    "filename": name,
+                    "size_bytes": size,
+                    "download_url": f"/downloads/{job_id}/captions/{name}",
+                })
+    else:
+        output_dir = job_manager.output_dir(job_id)
+        cropped_dir = job_manager.cropped_dir(job_id)
+        if output_dir.exists():
+            for f in sorted(output_dir.iterdir()):
+                if f.suffix == ".mp4" and f.is_file():
+                    clips.append({
+                        "filename": f.name,
+                        "size_bytes": f.stat().st_size,
+                        "download_url": f"/downloads/{job_id}/clips/{f.name}",
+                    })
+                elif f.suffix == ".json" and f.is_file():
+                    captions.append({
+                        "filename": f.name,
+                        "size_bytes": f.stat().st_size,
+                        "download_url": f"/downloads/{job_id}/captions/{f.name}",
+                    })
+        if cropped_dir.exists():
+            for f in sorted(cropped_dir.iterdir()):
+                if f.suffix == ".mp4" and f.is_file():
+                    cropped.append({
+                        "filename": f.name,
+                        "size_bytes": f.stat().st_size,
+                        "download_url": f"/downloads/{job_id}/cropped/{f.name}",
+                    })
 
     return {
         "job_id": job_id,
@@ -108,9 +197,8 @@ def list_downloads(job_id: str) -> dict[str, Any]:
 @router.get(
     "/{job_id}/clips/{filename}",
     summary="Download an original trimmed clip",
-    response_class=FileResponse,
 )
-def download_clip(job_id: str, filename: str) -> FileResponse:
+def download_clip(job_id: str, filename: str):
     """
     Download a trimmed (but not cropped) clip `.mp4` file.
 
@@ -118,8 +206,9 @@ def download_clip(job_id: str, filename: str) -> FileResponse:
     """
     _require_job_dir(job_id)
     output_dir = job_manager.output_dir(job_id)
-    path = _safe_file(output_dir, filename, "Clip")
-    return FileResponse(path=path, media_type=_VIDEO_MIME, filename=filename)
+    return _serve_job_file(
+        job_id, f"output/{filename}", filename, _VIDEO_MIME, "Clip", output_dir
+    )
 
 
 # ── Download captions JSON ────────────────────────────────────────────────────
@@ -128,9 +217,8 @@ def download_clip(job_id: str, filename: str) -> FileResponse:
 @router.get(
     "/{job_id}/captions/{filename}",
     summary="Download word-level captions JSON",
-    response_class=FileResponse,
 )
-def download_captions(job_id: str, filename: str) -> FileResponse:
+def download_captions(job_id: str, filename: str):
     """
     Download a captions `.json` file containing word-level timestamps
     for a specific clip.
@@ -151,8 +239,9 @@ def download_captions(job_id: str, filename: str) -> FileResponse:
     """
     _require_job_dir(job_id)
     output_dir = job_manager.output_dir(job_id)
-    path = _safe_file(output_dir, filename, "Captions file")
-    return FileResponse(path=path, media_type=_JSON_MIME, filename=filename)
+    return _serve_job_file(
+        job_id, f"output/{filename}", filename, _JSON_MIME, "Captions file", output_dir
+    )
 
 
 # ── Download YOLO-cropped clip ────────────────────────────────────────────────
@@ -161,9 +250,8 @@ def download_captions(job_id: str, filename: str) -> FileResponse:
 @router.get(
     "/{job_id}/cropped/{filename}",
     summary="Download a YOLO-cropped clip",
-    response_class=FileResponse,
 )
-def download_cropped(job_id: str, filename: str) -> FileResponse:
+def download_cropped(job_id: str, filename: str):
     """
     Download a smart-cropped clip `.mp4` file.
 
@@ -172,8 +260,56 @@ def download_cropped(job_id: str, filename: str) -> FileResponse:
     """
     _require_job_dir(job_id)
     cropped_dir = job_manager.cropped_dir(job_id)
-    path = _safe_file(cropped_dir, filename, "Cropped clip")
-    return FileResponse(path=path, media_type=_VIDEO_MIME, filename=filename)
+    return _serve_job_file(
+        job_id,
+        f"output/cropped/{filename}",
+        filename,
+        _VIDEO_MIME,
+        "Cropped clip",
+        cropped_dir,
+    )
+
+
+# ── Download rendered editor export ───────────────────────────────────────────
+
+
+@router.get(
+    "/{job_id}/rendered/{filename}",
+    summary="Download an editor-rendered clip",
+)
+def download_rendered(job_id: str, filename: str):
+    """Download the MP4 produced by POST /jobs/clips/{id}/export."""
+    _require_job_dir(job_id)
+    rendered_dir = job_manager.output_dir(job_id) / "rendered"
+    return _serve_attachment(
+        job_id,
+        f"output/rendered/{filename}",
+        filename,
+        _VIDEO_MIME,
+        "Rendered clip",
+        rendered_dir,
+    )
+
+
+# ── Download editor overlay / music assets ────────────────────────────────────
+
+
+@router.get(
+    "/{job_id}/editor-assets/{filename}",
+    summary="Serve an editor-uploaded overlay or music file",
+)
+def download_editor_asset(job_id: str, filename: str):
+    _require_job_dir(job_id)
+    assets_dir = job_manager.job_dir(job_id) / "editor-assets"
+    mime = _MIME_BY_EXT.get(Path(filename).suffix.lower(), "application/octet-stream")
+    return _serve_job_file(
+        job_id,
+        f"editor-assets/{filename}",
+        filename,
+        mime,
+        "Editor asset",
+        assets_dir,
+    )
 
 
 # ── Download thumbnail ────────────────────────────────────────────────────────
@@ -182,11 +318,15 @@ def download_cropped(job_id: str, filename: str) -> FileResponse:
 @router.get(
     "/{job_id}/thumbnail",
     summary="Download job thumbnail image",
-    response_class=FileResponse,
 )
-def download_thumbnail(job_id: str) -> FileResponse:
+def download_thumbnail(job_id: str):
     """Return the JPEG thumbnail extracted from the original video before deletion."""
     job_dir = _require_job_dir(job_id)
+    key = r2.key_for(job_id, "thumbnail.jpg")
+    if r2.enabled() and r2.object_exists(key):
+        url = r2.presigned_get(key)
+        if url:
+            return RedirectResponse(url, status_code=302)
     thumb = (job_dir / "thumbnail.jpg").resolve()
     if not thumb.is_relative_to(job_dir.resolve()) or not thumb.exists():
         raise HTTPException(status_code=404, detail="Thumbnail not found for this job.")

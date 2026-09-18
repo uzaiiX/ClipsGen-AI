@@ -6,13 +6,22 @@ import { cn } from "@/lib/utils";
 import { Palette, Sparkles, Check, Save, Undo2, LayoutTemplate } from "lucide-react";
 
 const FONTS = [
-  { id: "'Montserrat', sans-serif", name: "Montserrat (Heavy)" },
-  { id: "'Outfit', sans-serif", name: "Outfit (Modern)" },
-  { id: "'Anton', sans-serif", name: "Anton (Impact)" },
-  { id: "'Space Grotesk', sans-serif", name: "Space Grotesk (Tech)" },
-  { id: "'Fira Code', monospace", name: "Fira Code (Terminal)" },
-  { id: "'Rubik Mono One', sans-serif", name: "Rubik Mono (Block)" },
-  { id: "system-ui, sans-serif", name: "Inter (Minimal)" }
+  { id: "'Montserrat', sans-serif", name: "Montserrat" },
+  { id: "'Anton', sans-serif", name: "Anton" },
+  { id: "'Outfit', sans-serif", name: "Outfit" },
+  { id: "'Space Grotesk', sans-serif", name: "Space Grotesk" },
+  { id: "'Cinzel', serif", name: "Cinzel" },
+  { id: "'Permanent Marker', cursive", name: "Permanent Marker" },
+  { id: "'Pacifico', cursive", name: "Pacifico" },
+  { id: "'Nerko One', cursive", name: "Nerko One" },
+  { id: "'Jersey 10', sans-serif", name: "Jersey 10" },
+  { id: "'New Amsterdam', sans-serif", name: "New Amsterdam" },
+  { id: "'Sniglet', sans-serif", name: "Sniglet" },
+  { id: "'Ubuntu', sans-serif", name: "Ubuntu" },
+  { id: "'Roboto', sans-serif", name: "Roboto" },
+  { id: "'Fira Code', monospace", name: "Fira Code" },
+  { id: "'Rubik Mono One', sans-serif", name: "Rubik Mono One" },
+  { id: "system-ui, sans-serif", name: "Inter" },
 ];
 
 const SHADOW_PRESETS = [
@@ -264,6 +273,42 @@ export function StyleTab() {
                   )}
                 >
                   {swatch.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 7b. Highlight box corners */}
+        <div className="flex flex-col gap-2">
+          <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+            Highlight Corners
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { id: "soft" as const, name: "Soft", radius: "6px" },
+              { id: "pill" as const, name: "Full pill", radius: "999px" },
+            ]).map((opt) => {
+              const hasBackdrop = activeStyle.backgroundColor !== "transparent";
+              const isSelected = (activeStyle.highlightRadius ?? "soft") === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={!hasBackdrop}
+                  onClick={() => updateActiveStyle({ highlightRadius: opt.id })}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 py-2 px-2 rounded-lg border text-[10px] font-semibold cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed",
+                    isSelected && hasBackdrop
+                      ? "border-[#00E5FF] bg-[#00E5FF]/10 text-white"
+                      : "border-white/5 bg-[#232323] text-gray-400 hover:text-white"
+                  )}
+                >
+                  <span
+                    className="h-5 w-full max-w-[72px] bg-white"
+                    style={{ borderRadius: opt.radius }}
+                  />
+                  {opt.name}
                 </button>
               );
             })}

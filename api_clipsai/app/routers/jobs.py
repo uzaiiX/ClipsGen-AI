@@ -1,10 +1,30 @@
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
+
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from fastapi import Body, Depends, File, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.config import settings
-from app.database import SessionLocal
-from app.models.db_models import Clip, Job
-from app.models.schemas import ClipDetail, EditorDataResponse, JobStatusResponse
+from app.database import SessionLocal, get_db
+from app.dependencies.auth import get_current_user
+from app.models.db_models import Clip, Job, User
+from app.models.schemas import (
+    ClipDetail,
+    EditorAssetResponse,
+    EditorDataResponse,
+    EditorExportStartResponse,
+    EditorExportStatusResponse,
+    EditorStatePayload,
+    JobStatusResponse,
+)
 from app.utils.job import job_manager
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -95,32 +115,251 @@ def get_clip_detail(clip_id: str) -> ClipDetail:
         db.close()
 
 
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+_AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
+_ASSET_MAX_BYTES = 20 * 1024 * 1024
+
+
+def _require_clip_owner(clip_id: str, user: User, db: Session) -> Clip:
+    clip = db.query(Clip).filter(Clip.id == clip_id).first()
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+    job = db.query(Job).filter(Job.id == clip.job_id).first()
+    if job is not None and job.user_id and job.user_id != user.id:
+        raise HTTPException(status_code=403, detail="You do not have access to this clip")
+    return clip
+
+
+def _load_captions(clip: Clip) -> Optional[dict]:
+    if not clip.captions_filename:
+        return None
+    from app.services import storage as r2
+    captions_path = job_manager.output_dir(clip.job_id) / clip.captions_filename
+    return r2.read_json(
+        clip.job_id,
+        f"output/{clip.captions_filename}",
+        captions_path,
+    )
+
+
+def _persist_editor_state(clip: Clip, payload: dict, db: Session) -> dict:
+    payload = dict(payload)
+    payload["version"] = 1
+    payload["clipId"] = clip.id
+    payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    clip.editor_state = payload
+    flag_modified(clip, "editor_state")
+    clip.editor_updated_at = datetime.now(timezone.utc)
+    title = (payload.get("metadata") or {}).get("title")
+    if isinstance(title, str) and title.strip():
+        clip.title = title.strip()[:500]
+    db.commit()
+    db.refresh(clip)
+    return clip.editor_state
+
+
+def _has_blob_urls(state: dict) -> bool:
+    overlays = state.get("overlays") or {}
+    for img in overlays.get("images") or []:
+        url = str(img.get("url") or "")
+        if url.startswith("blob:") or url.startswith("data:"):
+            return True
+    audio = state.get("audio") or {}
+    track = audio.get("musicTrack") or {}
+    url = str(track.get("url") or "")
+    return url.startswith("blob:") or url.startswith("data:")
+
+
 @router.get("/clips/{clip_id}/editor", response_model=EditorDataResponse)
-def get_clip_editor_data(clip_id: str) -> EditorDataResponse:
-    """
-    Return both clip metadata and word-level captions content for the editor.
-    """
-    db = SessionLocal()
-    try:
-        clip = db.query(Clip).filter(Clip.id == clip_id).first()
-        if not clip:
-            raise HTTPException(status_code=404, detail="Clip not found")
+def get_clip_editor_data(
+    clip_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EditorDataResponse:
+    """Return clip metadata, captions, and saved editor_state for the editor."""
+    clip = _require_clip_owner(clip_id, current_user, db)
+    captions = _load_captions(clip)
+    saved = clip.editor_state if isinstance(clip.editor_state, dict) else None
+    if saved and saved.get("captions", {}).get("words"):
+        captions = {
+            "clip_title": (saved.get("metadata") or {}).get("title") or clip.title,
+            "clip_start": 0,
+            "clip_end": clip.duration,
+            "clip_duration": clip.duration,
+            "word_count": len(saved["captions"]["words"]),
+            "words": saved["captions"]["words"],
+        }
+    return EditorDataResponse(
+        clip=ClipDetail.model_validate(clip),
+        captions=captions,
+        editor_state=saved,
+    )
 
-        # Load captions from disk if they exist
-        captions = None
-        if clip.captions_filename:
-            import json
-            captions_path = job_manager.output_dir(clip.job_id) / clip.captions_filename
-            if captions_path.exists():
-                with open(captions_path, "r") as f:
-                    captions = json.load(f)
 
-        return EditorDataResponse(
-            clip=ClipDetail.model_validate(clip),
-            captions=captions
+@router.put("/clips/{clip_id}/editor-state")
+def put_clip_editor_state(
+    clip_id: str,
+    body: EditorStatePayload,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Persist EditorStateV1. Does not render."""
+    clip = _require_clip_owner(clip_id, current_user, db)
+    if body.version != 1:
+        raise HTTPException(status_code=400, detail="Unsupported editor state version")
+    if body.clipId != clip_id:
+        raise HTTPException(status_code=400, detail="clipId does not match URL")
+    saved = _persist_editor_state(clip, body.model_dump(), db)
+    return saved
+
+
+@router.post("/clips/{clip_id}/assets", response_model=EditorAssetResponse)
+async def upload_editor_asset(
+    clip_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EditorAssetResponse:
+    """Save an overlay image or music file next to the job on disk."""
+    clip = _require_clip_owner(clip_id, current_user, db)
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix in _IMAGE_EXTS:
+        asset_type = "image"
+        max_bytes = 10 * 1024 * 1024
+    elif suffix in _AUDIO_EXTS:
+        asset_type = "audio"
+        max_bytes = _ASSET_MAX_BYTES
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{suffix}'. Use an image or audio file.",
         )
-    finally:
-        db.close()
+
+    original = re.sub(r"[^a-zA-Z0-9._-]", "_", Path(file.filename or "asset").name)[:80]
+    filename = f"{uuid.uuid4().hex}_{original}"
+    dest_dir = job_manager.editor_assets_dir(clip.job_id)
+    dest = dest_dir / filename
+
+    size = 0
+    try:
+        with open(dest, "wb") as buffer:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > max_bytes:
+                    buffer.close()
+                    dest.unlink(missing_ok=True)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File too large. Maximum is {max_bytes // (1024 * 1024)} MB.",
+                    )
+                buffer.write(chunk)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"Asset upload failed: {exc}") from exc
+
+    url = f"/downloads/{clip.job_id}/editor-assets/{filename}"
+    from app.services import storage as r2
+    if r2.uses_r2():
+        try:
+            r2.upload_job_file(clip.job_id, dest, job_manager.job_dir(clip.job_id))
+        except Exception as exc:
+            dest.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not store asset in R2: {exc}",
+            ) from exc
+    return EditorAssetResponse(
+        id=f"asset-{uuid.uuid4().hex[:12]}",
+        name=file.filename or filename,
+        url=url,
+        storageKey=f"{clip.job_id}/editor-assets/{filename}",
+        type=asset_type,
+        size=size,
+    )
+
+
+@router.post("/clips/{clip_id}/export", response_model=EditorExportStartResponse)
+def start_clip_export(
+    clip_id: str,
+    body: Optional[EditorStatePayload] = Body(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EditorExportStartResponse:
+    """Save editor state (if provided) and start an FFmpeg render."""
+    clip = _require_clip_owner(clip_id, current_user, db)
+
+    if body is not None:
+        if body.version != 1:
+            raise HTTPException(status_code=400, detail="Unsupported editor state version")
+        if body.clipId != clip_id:
+            raise HTTPException(status_code=400, detail="clipId does not match URL")
+        state = _persist_editor_state(clip, body.model_dump(), db)
+    else:
+        state = clip.editor_state if isinstance(clip.editor_state, dict) else None
+        if not state:
+            raise HTTPException(status_code=400, detail="No editor state to export. Save first.")
+
+    if _has_blob_urls(state):
+        raise HTTPException(
+            status_code=400,
+            detail="Overlay or music files are still local-only. Re-upload them before exporting.",
+        )
+
+    if clip.export_status == "rendering":
+        raise HTTPException(status_code=409, detail="An export is already in progress for this clip.")
+
+    from app.tasks.render import render_clip
+
+    try:
+        task = render_clip.delay(clip_id)
+    except Exception as exc:
+        clip.export_status = "failed"
+        clip.export_error = f"Could not start export worker: {exc}"[:2000]
+        db.commit()
+        raise HTTPException(status_code=503, detail="Could not start export worker. Is Celery running?") from exc
+    clip.export_status = "rendering"
+    clip.export_progress = 0
+    clip.export_error = None
+    clip.export_task_id = task.id
+    db.commit()
+
+    return EditorExportStartResponse(
+        task_id=task.id,
+        export_status="rendering",
+        message="Export started",
+    )
+
+
+@router.get("/clips/{clip_id}/export/status", response_model=EditorExportStatusResponse)
+def get_clip_export_status(
+    clip_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EditorExportStatusResponse:
+    clip = _require_clip_owner(clip_id, current_user, db)
+    status = clip.export_status or "idle"
+    download_url = None
+    if status == "completed" and clip.rendered_filename:
+        download_url = f"/downloads/{clip.job_id}/rendered/{clip.rendered_filename}"
+    message = {
+        "idle": "Not started",
+        "rendering": "Rendering your clip…",
+        "completed": "Export ready",
+        "failed": clip.export_error or "Export failed",
+    }.get(status, status)
+    return EditorExportStatusResponse(
+        status=status,
+        progress=clip.export_progress or 0,
+        message=message,
+        download_url=download_url,
+        error=clip.export_error,
+        filename=clip.rendered_filename if status == "completed" else None,
+    )
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

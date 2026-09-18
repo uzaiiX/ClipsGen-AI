@@ -38,7 +38,7 @@ async def submit_youtube(
     try:
         info = youtube_svc.get_video_info(req.youtube_url)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=youtube_svc.friendly_youtube_error(e))
 
     # 3. Create job
     job_id = job_manager.create_job()

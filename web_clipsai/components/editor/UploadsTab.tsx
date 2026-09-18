@@ -1,54 +1,59 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useEditorStore, UploadedAsset } from "@/store/editorStore";
-import { UploadCloud, Image, Trash2, Plus, ArrowLeftRight, Check, HardDrive } from "lucide-react";
+import { useEditorStore } from "@/store/editorStore";
+import { api, resolveMediaUrl } from "@/lib/api";
+import { UploadCloud, Image, Trash2, Plus, Check, HardDrive } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+type AssetResponse = {
+  id: string;
+  name: string;
+  url: string;
+  storageKey: string;
+  type: string;
+  size: number;
+};
+
 export function UploadsTab() {
-  const { uploadedAssets, addOverlayToVideo, uploadAsset, deleteAsset, overlays } = useEditorStore();
+  const { uploadedAssets, addOverlayToVideo, uploadAsset, deleteAsset, overlays, clip } = useEditorStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      processFiles(files);
+      void processFiles(files);
     }
   };
 
-  const processFiles = (files: FileList) => {
+  const processFiles = async (files: FileList) => {
     setErrorMsg(null);
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      
-      // Limit file types to images
-      if (!file.type.startsWith("image/")) {
-        setErrorMsg("Only image files (.png, .jpg, .gif, etc) are supported!");
-        continue;
+    if (!clip?.id) {
+      setErrorMsg("Open a clip before uploading assets.");
+      return;
+    }
+    setUploading(true);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (!file.type.startsWith("image/")) {
+          setErrorMsg("Only image files (.png, .jpg, .gif, etc) are supported!");
+          continue;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          setErrorMsg("Maximum file size is 10MB!");
+          continue;
+        }
+        const asset = await api.upload<AssetResponse>(`/jobs/clips/${clip.id}/assets`, file);
+        uploadAsset(asset.name, asset.url, asset.size, "image", asset.id);
       }
-
-      // Limit file size to 10MB
-      if (file.size > 10 * 1024 * 1024) {
-        setErrorMsg("Maximum file size is 10MB!");
-        continue;
-      }
-
-      // Instant local processing using Object URL (high efficiency, zero lag)
-      try {
-        const objectUrl = URL.createObjectURL(file);
-        uploadAsset(file.name, objectUrl, file.size);
-      } catch (err) {
-        console.error("Local object URL creation failed, falling back to FileReader:", err);
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          if (event.target?.result) {
-            uploadAsset(file.name, event.target.result as string, file.size);
-          }
-        };
-        reader.readAsDataURL(file);
-      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -125,7 +130,9 @@ export function UploadsTab() {
             <UploadCloud className="size-6 text-gray-300" />
           </div>
           <div className="flex flex-col gap-1 select-none">
-            <p className="text-xs font-semibold text-white">Drag & drop files here</p>
+            <p className="text-xs font-semibold text-white">
+              {uploading ? "Uploading…" : "Drag & drop files here"}
+            </p>
             <p className="text-[10px] text-gray-500">or click to browse files</p>
           </div>
         </div>
@@ -162,7 +169,7 @@ export function UploadsTab() {
                   {/* Thumbnail Image */}
                   <div className="flex-1 relative bg-black/40 flex items-center justify-center overflow-hidden p-2">
                     <img
-                      src={asset.url}
+                      src={resolveMediaUrl(asset.url)}
                       alt={asset.name}
                       className="max-h-full max-w-full object-contain rounded transition-transform group-hover:scale-105 duration-300"
                       loading="lazy"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEditorStore } from "@/store/editorStore";
+import { useEditorStore, highlightBorderRadiusPx } from "@/store/editorStore";
 import { cn } from "@/lib/utils";
 import { LayoutTemplate, Pencil, Trash2, Sparkles } from "lucide-react";
 
@@ -86,6 +86,7 @@ export function TemplatesTab() {
                           textTransform: template.textTransform,
                           color: template.color,
                           backgroundColor: hasPill ? template.backgroundColor : "transparent",
+                          borderRadius: highlightBorderRadiusPx(template),
                           ...previewStroke,
                           ...previewShadow,
                         }}
@@ -172,6 +173,7 @@ export function TemplatesTab() {
                             textTransform: template.textTransform,
                             color: template.color,
                             backgroundColor: hasPill ? template.backgroundColor : "transparent",
+                            borderRadius: highlightBorderRadiusPx(template),
                             ...previewStroke,
                             ...previewShadow,
                           }}

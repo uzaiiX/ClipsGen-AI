@@ -70,10 +70,10 @@ def export_youtube_clips(job_id: str, youtube_url: str, flow: str) -> list[dict[
         title = clip.get("title", f"clip {idx}")
         slug = _slugify(title)
         output_path = _unique_path(output_dir, slug, idx)
-        filename = output_path.name
 
-        # 1. Download segment
-        youtube_svc.download_clip_segment(youtube_url, start, end, output_path)
+        # 1. Download segment (always a real .mp4 path)
+        output_path = youtube_svc.download_clip_segment(youtube_url, start, end, output_path)
+        filename = output_path.name
 
         # 2. Get captions
         captions_filename = f"{slug}_captions.json"

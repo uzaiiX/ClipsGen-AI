@@ -22,17 +22,17 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 
 const tabs = [
-  { id: "templates", icon: LayoutTemplate, label: "Templates" },
-  { id: "style", icon: Palette, label: "Style" },
-  { id: "captions", icon: Captions, label: "Captions" },
-  { id: "uploads", icon: CloudUpload, label: "Uploads" },
-  { id: "elements", icon: Component, label: "Elements" },
-  { id: "b-roll", icon: Film, label: "B-Roll" },
-  { id: "text", icon: Type, label: "Text" },
-  { id: "audio", icon: Music, label: "Audio" },
-  { id: "effects", icon: Sparkles, label: "Effects" },
-  { id: "transitions", icon: Layers, label: "Transitions" },
-  { id: "details", icon: ReceiptText, label: "Details" }
+  { id: "templates", icon: LayoutTemplate, label: "Templates", phase: 1 as const },
+  { id: "style", icon: Palette, label: "Style", phase: 1 as const },
+  { id: "captions", icon: Captions, label: "Captions", phase: 1 as const },
+  { id: "uploads", icon: CloudUpload, label: "Uploads", phase: 1 as const },
+  { id: "text", icon: Type, label: "Text", phase: 1 as const },
+  { id: "audio", icon: Music, label: "Audio", phase: 1 as const },
+  { id: "details", icon: ReceiptText, label: "Details", phase: 1 as const },
+  { id: "elements", icon: Component, label: "Elements", phase: 2 as const },
+  { id: "b-roll", icon: Film, label: "B-Roll", phase: 2 as const },
+  { id: "effects", icon: Sparkles, label: "Effects", phase: 2 as const },
+  { id: "transitions", icon: Layers, label: "Transitions", phase: 2 as const },
 ];
 
 export function EditorSidebar() {
@@ -74,6 +74,11 @@ export function EditorSidebar() {
               <span className="text-[12px] font-medium scale-[0.9]">
                 {tab.label}
               </span>
+              {tab.phase === 2 && (
+                <span className="absolute top-1 right-1 text-[7px] font-bold text-gray-500 bg-white/10 px-1 rounded">
+                  v2
+                </span>
+              )}
             </button>
           );
         })}

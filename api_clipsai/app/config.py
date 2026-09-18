@@ -79,9 +79,33 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     from_email: str = "ClipsAI <onboarding@resend.dev>"
 
+    # ── YouTube ────────────────────────────────────────────────────────────────
+    # Official Data API key (Google Cloud → enable YouTube Data API v3).
+    # Used for public video metadata so every user can paste a link.
+    # Not tied to anyone being logged into YouTube.
+    youtube_api_key: str = ""
+    # Optional operator-only fallback for yt-dlp media downloads if YouTube
+    # bot-checks the server. Use a dedicated Google account that stays signed
+    # in — never a personal account, and never cookies from end users.
+    youtube_cookies_file: str = ""
+    youtube_cookies_from_browser: str = ""
+
     # ── Storage ───────────────────────────────────────────────────────────────
     hf_token: str = ""
     upload_dir: str = "uploads"
+    # Where finished clips/captions/assets live: "local" (dev) or "r2" (production).
+    # Processing still uses a local scratch folder; r2 mode uploads then deletes those files.
+    asset_storage: str = "local"
+    # Cloudflare R2 (S3 API). Empty keys = local disk only.
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket_name: str = "clipsgenai"
+    r2_endpoint_url: str = ""
+    # Optional CDN / custom domain (https://media.example.com). If empty, downloads
+    # use short-lived presigned URLs against the S3 API endpoint.
+    r2_public_base_url: str = ""
+    r2_presign_expires: int = 3600
 
     # ── WhisperX (disabled — replaced by AssemblyAI) ─────────────────────────
     # Uncomment to re-enable local WhisperX transcription.

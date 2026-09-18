@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useEditorStore } from "@/store/editorStore";
-import { API_URL } from "@/lib/api";
-import { Smartphone, Music, ChevronDown, Monitor, Maximize2, RefreshCw, Play, Trash2, ArrowLeftRight, RotateCw, X, RotateCcw, Crop } from "lucide-react";
+import { useEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from "react";
+import { useEditorStore, highlightBorderRadiusPx } from "@/store/editorStore";
+import type { VideoOverlayText } from "@/lib/editor-state";
+import { API_URL, resolveMediaUrl } from "@/lib/api";
+import {
+  aspectLabel,
+  clampPreviewFrame,
+  compositionSize,
+  fitPreviewFrame,
+  inferClipAspect,
+  type AspectPair,
+} from "@/lib/clip-aspect";
+import { Smartphone, Music, ChevronDown, Monitor, RefreshCw, Play, Trash2, ArrowLeftRight, RotateCw, X, RotateCcw, Crop } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CropModal } from "./CropModal";
 
@@ -18,21 +27,46 @@ export function VideoPlayer() {
     activeStyle,
     currentTemplateId,
     overlays,
+    textOverlays,
     selectedOverlayId,
+    selectedTextOverlayId,
     setSelectedOverlayId,
+    setSelectedTextOverlayId,
     updateOverlay,
-    deleteOverlay
+    updateTextOverlay,
+    deleteOverlay,
+    deleteTextOverlay,
+    trim,
+    audio,
+    setPreviewWidth,
+    setPreviewAspectLabel,
+    previewFitNonce,
   } = useEditorStore();
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [aspect, setAspect] = useState<AspectPair>(() => inferClipAspect(clip));
+  const [previewFrame, setPreviewFrame] = useState({ x: 0, y: 0, scale: 1 });
+  const [frameTouched, setFrameTouched] = useState(false);
+  const frameDragRef = useRef<{
+    type: "move" | "resize";
+    corner: "nw" | "ne" | "sw" | "se";
+    startX: number;
+    startY: number;
+    startFrame: { x: number; y: number; scale: number };
+    baseW: number;
+    baseH: number;
+  } | null>(null);
 
   // Crop overlay reference state
   const [croppingOverlay, setCroppingOverlay] = useState<any | null>(null);
 
   // Drag-move-rotate canvas states
   const [activeDrag, setActiveDrag] = useState<{
+    kind: "image" | "text";
     type: "move" | "resize" | "rotate";
     overlayId: string;
     startX: number;
@@ -47,11 +81,61 @@ export function VideoPlayer() {
     startAngle: number;
   } | null>(null);
 
+  const getTextBlockStyle = useCallback((item: VideoOverlayText): CSSProperties => {
+    const strokeWidth = item.strokeWidth ?? 0;
+    const strokeColor = item.strokeColor ?? "#000000";
+    return {
+      fontFamily: item.fontFamily,
+      fontSize: `${item.fontSize}px`,
+      fontWeight: item.fontWeight,
+      textTransform: item.textTransform ?? "none",
+      color: item.color,
+      opacity: item.opacity,
+      textShadow: item.textShadow && item.textShadow !== "none" ? item.textShadow : undefined,
+      WebkitTextStroke: strokeWidth > 0 ? `${strokeWidth}px ${strokeColor}` : undefined,
+      backgroundColor:
+        item.backgroundColor && item.backgroundColor !== "transparent"
+          ? item.backgroundColor
+          : undefined,
+      padding: item.backgroundColor && item.backgroundColor !== "transparent" ? "4px 10px" : undefined,
+      borderRadius: item.backgroundColor && item.backgroundColor !== "transparent" ? "6px" : undefined,
+      whiteSpace: "pre-wrap",
+      textAlign: "center" as const,
+      lineHeight: 1.2,
+      maxWidth: "220px",
+    };
+  }, []);
+
   const videoSrc = clip
     ? clip.cropped_filename
       ? `${API_URL}/downloads/${clip.job_id}/cropped/${clip.cropped_filename}`
       : `${API_URL}/downloads/${clip.job_id}/clips/${clip.video_filename}`
     : null;
+
+  const { width: baseW, height: baseH } = useMemo(() => compositionSize(aspect), [aspect]);
+
+  useEffect(() => {
+    setAspect(inferClipAspect(clip));
+    setFrameTouched(false);
+  }, [clip?.id, clip?.crop_w, clip?.crop_h, clip?.cropped_filename]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const apply = () => {
+      const rect = stage.getBoundingClientRect();
+      setPreviewFrame((prev) => {
+        if (frameTouched) {
+          return clampPreviewFrame(prev, rect.width, rect.height, baseW, baseH);
+        }
+        return fitPreviewFrame(rect.width, rect.height, baseW, baseH);
+      });
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [baseW, baseH, frameTouched, videoSrc]);
 
   // Caption Overlay Calculations
   const getActiveChunk = () => {
@@ -66,18 +150,21 @@ export function VideoPlayer() {
       chunks.push(chunk);
     }
 
-    // Find the chunk where currentTime lies between start of first word and end of last word
+    // Prefer the latest chunk that has already started so a 0.4s hold
+    // on the previous line cannot keep old words on screen.
+    let found: typeof words | null = null;
     for (let j = 0; j < chunks.length; j++) {
       const chunk = chunks[j];
       const start = chunk[0].start;
       const end = chunk[chunk.length - 1].end;
+      const nextStart = chunks[j + 1]?.[0]?.start;
+      const holdEnd = nextStart != null ? Math.min(end + 0.4, nextStart) : end + 0.4;
 
-      // Keep displaying the chunk slightly after it ends (0.4s buffer) so there's no quick flashing between silence
-      if (currentTime >= start && currentTime <= end + 0.4) {
-        return chunk;
+      if (currentTime >= start && currentTime <= holdEnd) {
+        found = chunk;
       }
     }
-    return null;
+    return found;
   };
 
   const activeChunk = getActiveChunk();
@@ -87,13 +174,17 @@ export function VideoPlayer() {
     if (!video) return;
 
     if (isPlaying && video.paused) {
+      if (video.currentTime < trim.start || video.currentTime >= trim.end) {
+        video.currentTime = trim.start;
+        setCurrentTime(trim.start);
+      }
       video.play().catch((err) => {
         console.error("Playback failed:", err);
       });
     } else if (!isPlaying && !video.paused) {
       video.pause();
     }
-  }, [isPlaying]);
+  }, [isPlaying, trim.start, trim.end, setCurrentTime]);
 
   // Sync video time when store currentTime changes (e.g., clicking on timeline)
   useEffect(() => {
@@ -127,10 +218,63 @@ export function VideoPlayer() {
     };
   }, [isPlaying, setCurrentTime]);
 
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      setCurrentTime(videoRef.current.currentTime);
+  // Sync background music with video playback
+  useEffect(() => {
+    const audioEl = audioRef.current;
+    if (!audioEl || !audio.musicTrack?.url) return;
+    audioEl.src = resolveMediaUrl(audio.musicTrack.url);
+    audioEl.load();
+  }, [audio.musicTrack?.url]);
+
+  useEffect(() => {
+    const el = playerContainerRef.current;
+    if (!el) return;
+    const apply = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w && w > 0) setPreviewWidth(w);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [setPreviewWidth, videoSrc]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const audioEl = audioRef.current;
+    if (!video || !audioEl || !audio.musicTrack) return;
+
+    const baseVolume = audio.musicTrack.volume;
+    const duckMultiplier = audio.ducking && activeChunk ? 0.35 : 1;
+    audioEl.volume = Math.min(1, baseVolume * duckMultiplier);
+
+    if (isPlaying) {
+      const relTime = Math.max(0, video.currentTime - trim.start);
+      if (Math.abs(audioEl.currentTime - relTime) > 0.3) {
+        audioEl.currentTime = relTime;
+      }
+      audioEl.play().catch(() => {});
+    } else {
+      audioEl.pause();
+      audioEl.currentTime = Math.max(0, currentTime - trim.start);
     }
+  }, [isPlaying, audio.musicTrack, audio.ducking, activeChunk, trim.start, currentTime]);
+
+  const handleTimeUpdate = () => {
+    if (!videoRef.current) return;
+    const t = videoRef.current.currentTime;
+    if (t >= trim.end) {
+      videoRef.current.pause();
+      setCurrentTime(trim.end);
+      setIsPlaying(false);
+      return;
+    }
+    if (t < trim.start) {
+      videoRef.current.currentTime = trim.start;
+      setCurrentTime(trim.start);
+      return;
+    }
+    setCurrentTime(t);
   };
 
   const handleVideoError = (e: any) => {
@@ -152,85 +296,120 @@ export function VideoPlayer() {
     setLoadError(message);
   };
 
-  // Drag and manipulation event handlers
-  const handleMoveStart = (e: React.MouseEvent, overlay: any) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const rect = playerContainerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    setSelectedOverlayId(overlay.id);
-
-    const centerX = rect.left + (overlay.x / 100) * rect.width;
-    const centerY = rect.top + (overlay.y / 100) * rect.height;
-
-    setActiveDrag({
-      type: "move",
-      overlayId: overlay.id,
-      startX: e.clientX,
-      startY: e.clientY,
-      startOverlayX: overlay.x,
-      startOverlayY: overlay.y,
-      startOverlayScale: overlay.scale,
-      startOverlayRotation: overlay.rotation,
-      centerX,
-      centerY,
-      startDist: 0,
-      startAngle: 0
+  const handleLoadedMetadata = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (clip?.crop_w && clip?.crop_h) return;
+    const next = inferClipAspect(clip, video);
+    setAspect((prev) => {
+      if (Math.abs(prev.w / prev.h - next.w / next.h) < 0.02) return prev;
+      return next;
     });
   };
 
-  const handleResizeStart = (e: React.MouseEvent, overlay: any) => {
+  const resetPreviewFrame = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    setPreviewFrame(fitPreviewFrame(rect.width, rect.height, baseW, baseH));
+    setFrameTouched(false);
+  }, [baseW, baseH]);
+
+  useEffect(() => {
+    setPreviewAspectLabel(aspectLabel(aspect));
+  }, [aspect, setPreviewAspectLabel]);
+
+  const lastFitNonce = useRef(previewFitNonce);
+  useEffect(() => {
+    if (previewFitNonce === lastFitNonce.current) return;
+    lastFitNonce.current = previewFitNonce;
+    resetPreviewFrame();
+  }, [previewFitNonce, resetPreviewFrame]);
+
+  const startFrameMove = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    frameDragRef.current = {
+      type: "move",
+      corner: "se",
+      startX: e.clientX,
+      startY: e.clientY,
+      startFrame: { ...previewFrame },
+      baseW,
+      baseH,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+
+  const startFrameResize = (e: React.PointerEvent, corner: "nw" | "ne" | "sw" | "se") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    frameDragRef.current = {
+      type: "resize",
+      corner,
+      startX: e.clientX,
+      startY: e.clientY,
+      startFrame: { ...previewFrame },
+      baseW,
+      baseH,
+    };
+    setFrameTouched(true);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+
+  // Drag handlers — shared for image + text overlays
+  const startDrag = (
+    e: React.MouseEvent,
+    kind: "image" | "text",
+    overlay: { id: string; x: number; y: number; scale: number; rotation: number },
+    type: "move" | "resize" | "rotate"
+  ) => {
     e.stopPropagation();
     e.preventDefault();
     const rect = playerContainerRef.current?.getBoundingClientRect();
     if (!rect) return;
 
+    if (kind === "image") setSelectedOverlayId(overlay.id);
+    else setSelectedTextOverlayId(overlay.id);
+
     const centerX = rect.left + (overlay.x / 100) * rect.width;
     const centerY = rect.top + (overlay.y / 100) * rect.height;
-    const startDist = Math.hypot(e.clientX - centerX, e.clientY - centerY);
+    const startDist =
+      type === "resize" ? Math.hypot(e.clientX - centerX, e.clientY - centerY) : 0;
+    const startAngle =
+      type === "rotate" ? Math.atan2(e.clientY - centerY, e.clientX - centerX) : 0;
 
     setActiveDrag({
-      type: "resize",
+      kind,
+      type,
       overlayId: overlay.id,
       startX: e.clientX,
       startY: e.clientY,
       startOverlayX: overlay.x,
       startOverlayY: overlay.y,
-      startOverlayScale: overlay.scale,
+      startOverlayScale: overlay.scale ?? 1,
       startOverlayRotation: overlay.rotation,
       centerX,
       centerY,
       startDist,
-      startAngle: 0
+      startAngle,
     });
   };
 
-  const handleRotateStart = (e: React.MouseEvent, overlay: any) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const rect = playerContainerRef.current?.getBoundingClientRect();
-    if (!rect) return;
+  const handleMoveStart = (e: React.MouseEvent, overlay: { id: string; x: number; y: number; scale: number; rotation: number }) =>
+    startDrag(e, "image", overlay, "move");
+  const handleResizeStart = (e: React.MouseEvent, overlay: { id: string; x: number; y: number; scale: number; rotation: number }) =>
+    startDrag(e, "image", overlay, "resize");
+  const handleRotateStart = (e: React.MouseEvent, overlay: { id: string; x: number; y: number; scale: number; rotation: number }) =>
+    startDrag(e, "image", overlay, "rotate");
 
-    const centerX = rect.left + (overlay.x / 100) * rect.width;
-    const centerY = rect.top + (overlay.y / 100) * rect.height;
-    const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
-
-    setActiveDrag({
-      type: "rotate",
-      overlayId: overlay.id,
-      startX: e.clientX,
-      startY: e.clientY,
-      startOverlayX: overlay.x,
-      startOverlayY: overlay.y,
-      startOverlayScale: overlay.scale,
-      startOverlayRotation: overlay.rotation,
-      centerX,
-      centerY,
-      startDist: 0,
-      startAngle
-    });
-  };
+  const handleTextMoveStart = (e: React.MouseEvent, item: VideoOverlayText) =>
+    startDrag(e, "text", { ...item, scale: item.scale ?? 1 }, "move");
+  const handleTextResizeStart = (e: React.MouseEvent, item: VideoOverlayText) =>
+    startDrag(e, "text", { ...item, scale: item.scale ?? 1 }, "resize");
+  const handleTextRotateStart = (e: React.MouseEvent, item: VideoOverlayText) =>
+    startDrag(e, "text", { ...item, scale: item.scale ?? 1 }, "rotate");
 
   // Pointer drag sync listener
   useEffect(() => {
@@ -240,22 +419,30 @@ export function VideoPlayer() {
       const rect = playerContainerRef.current?.getBoundingClientRect();
       if (!rect) return;
 
+      const applyUpdate = (updates: Record<string, number>) => {
+        if (activeDrag.kind === "image") {
+          updateOverlay(activeDrag.overlayId, updates);
+        } else {
+          updateTextOverlay(activeDrag.overlayId, updates, { silent: true });
+        }
+      };
+
       if (activeDrag.type === "move") {
         const dx = ((e.clientX - activeDrag.startX) / rect.width) * 100;
         const dy = ((e.clientY - activeDrag.startY) / rect.height) * 100;
         const nextX = Math.max(0, Math.min(100, activeDrag.startOverlayX + dx));
         const nextY = Math.max(0, Math.min(100, activeDrag.startOverlayY + dy));
-        updateOverlay(activeDrag.overlayId, { x: nextX, y: nextY });
+        applyUpdate({ x: nextX, y: nextY });
       } else if (activeDrag.type === "resize") {
         const currentDist = Math.hypot(e.clientX - activeDrag.centerX, e.clientY - activeDrag.centerY);
         const scaleRatio = activeDrag.startDist > 0 ? currentDist / activeDrag.startDist : 1;
-        const nextScale = Math.max(0.15, Math.min(4.0, activeDrag.startOverlayScale * scaleRatio));
-        updateOverlay(activeDrag.overlayId, { scale: nextScale });
+        const nextScale = Math.max(0.2, Math.min(4.0, activeDrag.startOverlayScale * scaleRatio));
+        applyUpdate({ scale: nextScale });
       } else if (activeDrag.type === "rotate") {
         const currentAngle = Math.atan2(e.clientY - activeDrag.centerY, e.clientX - activeDrag.centerX);
         const deltaAngleDeg = (currentAngle - activeDrag.startAngle) * (180 / Math.PI);
         const nextRotation = (activeDrag.startOverlayRotation + deltaAngleDeg + 360) % 360;
-        updateOverlay(activeDrag.overlayId, { rotation: nextRotation });
+        applyUpdate({ rotation: nextRotation });
       }
     };
 
@@ -270,25 +457,109 @@ export function VideoPlayer() {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [activeDrag, updateOverlay]);
+  }, [activeDrag, updateOverlay, updateTextOverlay]);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const drag = frameDragRef.current;
+      const stage = stageRef.current;
+      if (!drag || !stage) return;
+      const rect = stage.getBoundingClientRect();
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (drag.type === "move") {
+        if (Math.hypot(dx, dy) > 3) setFrameTouched(true);
+        setPreviewFrame(
+          clampPreviewFrame(
+            {
+              ...drag.startFrame,
+              x: drag.startFrame.x + dx,
+              y: drag.startFrame.y + dy,
+            },
+            rect.width,
+            rect.height,
+            drag.baseW,
+            drag.baseH,
+          ),
+        );
+        return;
+      }
+      const startW = drag.baseW * drag.startFrame.scale;
+      const startH = drag.baseH * drag.startFrame.scale;
+      let nextW = startW;
+      if (drag.corner.includes("e")) nextW = startW + dx;
+      if (drag.corner.includes("w")) nextW = startW - dx;
+      const nextScale = nextW / drag.baseW;
+      let nextX = drag.startFrame.x;
+      let nextY = drag.startFrame.y;
+      const nextH = drag.baseH * nextScale;
+      if (drag.corner.includes("w")) nextX = drag.startFrame.x + (startW - drag.baseW * nextScale);
+      if (drag.corner.includes("n")) nextY = drag.startFrame.y + (startH - nextH);
+      setPreviewFrame(
+        clampPreviewFrame(
+          { x: nextX, y: nextY, scale: nextScale },
+          rect.width,
+          rect.height,
+          drag.baseW,
+          drag.baseH,
+        ),
+      );
+    };
+    const onUp = () => {
+      frameDragRef.current = null;
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, []);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden relative bg-[#EFF3F5]">
+      {/* Hidden audio element for music preview */}
+      <audio ref={audioRef} className="hidden" preload="auto" />
 
       {/* ── Player Area ──────────────────────────────────────────────────── */}
       <div
-        className="flex-1 flex items-center justify-center p-4 relative"
-        onMouseDown={() => setSelectedOverlayId(null)}
+        ref={stageRef}
+        className="flex-1 relative overflow-hidden"
+        onMouseDown={() => {
+          setSelectedOverlayId(null);
+          setSelectedTextOverlayId(null);
+        }}
       >
-        <div className="relative w-[260px] h-[460px] flex items-center justify-center select-none z-[10]">
+        <div
+          className="absolute z-10 group/frame"
+          style={{
+            left: previewFrame.x,
+            top: previewFrame.y,
+            width: baseW * previewFrame.scale,
+            height: baseH * previewFrame.scale,
+            borderRadius: 16,
+            overflow: "hidden",
+          }}
+        >
+          <div
+            className="absolute top-0 left-0 select-none pointer-events-none"
+            style={{
+              width: baseW,
+              height: baseH,
+              transform: `scale(${previewFrame.scale})`,
+              transformOrigin: "top left",
+            }}
+          >
           {/* Real Viewport Border Frame with overflow-hidden */}
           <div
             ref={playerContainerRef}
-            className="absolute inset-0 rounded-sm overflow-hidden flex items-center justify-center bg-black shadow-2xl border border-white/5"
+            className="absolute inset-0 rounded-sm overflow-hidden flex items-center justify-center bg-black shadow-2xl cursor-grab active:cursor-grabbing pointer-events-auto"
+            onPointerDown={startFrameMove}
             onMouseDown={(e) => {
-              // Prevent deselection when clicking inside player container
+              e.stopPropagation();
               if (e.target === e.currentTarget) {
                 setSelectedOverlayId(null);
+                setSelectedTextOverlayId(null);
               }
             }}
           >
@@ -300,6 +571,7 @@ export function VideoPlayer() {
                   src={videoSrc}
                   className="h-full w-full object-contain pointer-events-none"
                   onTimeUpdate={handleTimeUpdate}
+                  onLoadedMetadata={handleLoadedMetadata}
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onEnded={() => setIsPlaying(false)}
@@ -307,7 +579,28 @@ export function VideoPlayer() {
                   playsInline
                 />
 
-                {/* Overlays Custom Canvas Layer (Visual rendering only - clipped inside viewport!) */}
+                {/* Text overlays — visual layer (clipped) */}
+                {textOverlays.map((item) => {
+                  const isVisible = currentTime >= item.start && currentTime <= item.end;
+                  if (!isVisible) return null;
+                  const scale = item.scale ?? 1;
+                  return (
+                    <div
+                      key={`text-visual-${item.id}`}
+                      className="absolute origin-center select-none pointer-events-none"
+                      style={{
+                        left: `${item.x}%`,
+                        top: `${item.y}%`,
+                        zIndex: 10 + item.zIndex,
+                        transform: `translate(-50%, -50%) scale(${scale}) rotate(${item.rotation}deg)`,
+                      }}
+                    >
+                      <div style={getTextBlockStyle(item)}>{item.text}</div>
+                    </div>
+                  );
+                })}
+
+                {/* Image overlays — visual layer (clipped) */}
                 {overlays.map((overlay) => {
                   const isVisible = currentTime >= overlay.start && currentTime <= overlay.end;
                   if (!isVisible) return null;
@@ -319,13 +612,13 @@ export function VideoPlayer() {
                       style={{
                         left: `${overlay.x}%`,
                         top: `${overlay.y}%`,
-                        zIndex: overlay.zIndex,
+                        zIndex: Math.min(overlay.zIndex || 0, 15),
                         opacity: overlay.opacity,
                         transform: `translate(-50%, -50%) scale(${overlay.scale}) rotate(${overlay.rotation}deg) scaleX(${overlay.isFlipped ? -1 : 1})`,
                       }}
                     >
                       <img
-                        src={overlay.url}
+                        src={resolveMediaUrl(overlay.url)}
                         alt={overlay.name}
                         className="max-w-[140px] max-h-[140px] object-contain select-none"
                       />
@@ -340,7 +633,7 @@ export function VideoPlayer() {
                     style={{
                       top: `${activeStyle.positionY}%`,
                       transform: "translateY(-50%)",
-                      zIndex: 10,
+                      zIndex: 40,
                     }}
                   >
                     <div
@@ -390,7 +683,7 @@ export function VideoPlayer() {
                             transition: "all 0.12s cubic-bezier(0.16, 1, 0.3, 1)",
                             display: "inline-block",
                             padding: isKaraokePill ? "2px 8px" : "0px",
-                            borderRadius: "6px",
+                            borderRadius: highlightBorderRadiusPx(activeStyle),
                             backgroundColor: isActive && isKaraokePill
                               ? activeStyle.backgroundColor
                               : "transparent",
@@ -470,6 +763,7 @@ export function VideoPlayer() {
                   transform: `translate(-50%, -50%) scale(${overlay.scale}) rotate(${overlay.rotation}deg)`,
                 }}
                 onMouseDown={(e) => handleMoveStart(e, overlay)}
+                onPointerDown={(e) => e.stopPropagation()}
               >
                 {/* Bounding Box Outline */}
                 <div
@@ -517,11 +811,126 @@ export function VideoPlayer() {
 
                   {/* Duplicate Invisible Image for Pixel-Perfect Boundary Sizing */}
                   <img
-                    src={overlay.url}
+                    src={resolveMediaUrl(overlay.url)}
                     alt=""
                     className="max-w-[140px] max-h-[140px] object-contain invisible pointer-events-none select-none"
                   />
                 </div>
+              </div>
+            );
+          })}
+
+          {/* ── Text overlay interactive controls (same canvas UX as images) ── */}
+          {videoSrc && !loadError && textOverlays.map((item) => {
+            const isVisible = currentTime >= item.start && currentTime <= item.end;
+            if (!isVisible) return null;
+            const isSelected = selectedTextOverlayId === item.id;
+            const scale = item.scale ?? 1;
+
+            return (
+              <div
+                key={`text-controls-${item.id}`}
+                className={cn(
+                  "absolute origin-center select-none pointer-events-auto",
+                  isSelected ? "z-50" : "z-20 cursor-pointer"
+                )}
+                style={{
+                  left: `${item.x}%`,
+                  top: `${item.y}%`,
+                  zIndex: isSelected ? 50 : 25 + item.zIndex,
+                  transform: `translate(-50%, -50%) scale(${scale}) rotate(${item.rotation}deg)`,
+                }}
+                onMouseDown={(e) => handleTextMoveStart(e, item)}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <div
+                  className={cn(
+                    "relative flex items-center justify-center p-1 min-w-[60px] min-h-[28px] transition-all",
+                    isSelected
+                      ? "ring-2 ring-amber-400 cursor-move shadow-[0_0_15px_rgba(251,191,36,0.4)]"
+                      : "hover:ring-1 hover:ring-white/40"
+                  )}
+                >
+                  {isSelected && (
+                    <>
+                      <div
+                        onMouseDown={(e) => handleTextResizeStart(e, item)}
+                        className="absolute -top-1.5 -left-1.5 size-3 bg-white border-2 border-amber-400 rounded-full z-50 cursor-nwse-resize shadow-md"
+                      />
+                      <div
+                        onMouseDown={(e) => handleTextResizeStart(e, item)}
+                        className="absolute -top-1.5 -right-1.5 size-3 bg-white border-2 border-amber-400 rounded-full z-50 cursor-nesw-resize shadow-md"
+                      />
+                      <div
+                        onMouseDown={(e) => handleTextResizeStart(e, item)}
+                        className="absolute -bottom-1.5 -left-1.5 size-3 bg-white border-2 border-amber-400 rounded-full z-50 cursor-nesw-resize shadow-md"
+                      />
+                      <div
+                        onMouseDown={(e) => handleTextResizeStart(e, item)}
+                        className="absolute -bottom-1.5 -right-1.5 size-3 bg-white border-2 border-amber-400 rounded-full z-50 cursor-nwse-resize shadow-md"
+                      />
+                      <div className="absolute -bottom-7 left-1/2 -translate-x-1/2 flex flex-col items-center z-50 pointer-events-auto">
+                        <div className="w-px h-3.5 bg-amber-400" />
+                        <div
+                          onMouseDown={(e) => handleTextRotateStart(e, item)}
+                          className="size-4 bg-white border-2 border-amber-400 rounded-full flex items-center justify-center cursor-alias shadow-md"
+                          title="Drag to Rotate"
+                        >
+                          <RotateCw className="size-2.5 text-black stroke-[3.5px]" />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  <div
+                    className="invisible pointer-events-none px-2"
+                    style={getTextBlockStyle(item)}
+                  >
+                    {item.text}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Text overlay floating toolbar */}
+          {videoSrc && !loadError && textOverlays.map((item) => {
+            const isVisible = currentTime >= item.start && currentTime <= item.end;
+            if (!isVisible || selectedTextOverlayId !== item.id) return null;
+            const idealTopPx = (item.y / 100) * baseH - 48;
+            const clampedTopPx = Math.max(16, Math.min(idealTopPx, baseH - 40));
+
+            return (
+              <div
+                key={`text-toolbar-${item.id}`}
+                className="absolute flex items-center gap-2 px-3 py-2 bg-black/90 backdrop-blur-md rounded-full border border-white/10 shadow-2xl z-[99] text-white select-none pointer-events-auto"
+                style={{
+                  left: `${item.x}%`,
+                  top: `${clampedTopPx}px`,
+                  transform: "translate(-50%, -50%)",
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-gray-400 font-semibold">Op:</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={item.opacity}
+                    onChange={(e) =>
+                      updateTextOverlay(item.id, { opacity: parseFloat(e.target.value) })
+                    }
+                    className="w-16 h-1 accent-amber-400 bg-white/20 rounded-lg cursor-pointer"
+                  />
+                </div>
+                <button
+                  onClick={() => deleteTextOverlay(item.id)}
+                  className="p-1 hover:bg-red-500/20 rounded text-gray-300 hover:text-red-500 border-l border-white/15 pl-2 cursor-pointer"
+                  title="Remove Text"
+                >
+                  <Trash2 className="size-4" />
+                </button>
               </div>
             );
           })}
@@ -533,14 +942,13 @@ export function VideoPlayer() {
 
             // Calculate safe position above the active bounding box
             const halfHeightPx = (140 * overlay.scale) / 2;
-            const idealTopPx = (overlay.y / 100) * 460 - halfHeightPx - 32;
-            // Clamp top position so it never flows off the top/bottom boundary
-            const clampedTopPx = Math.max(16, Math.min(idealTopPx, 420));
+            const idealTopPx = (overlay.y / 100) * baseH - halfHeightPx - 32;
+            const clampedTopPx = Math.max(16, Math.min(idealTopPx, baseH - 40));
 
             return (
               <div
                 key={`toolbar-${overlay.id}`}
-                className="absolute flex items-center gap-2 px-3 py-2 bg-black/90 backdrop-blur-md rounded-full border border-white/10 shadow-2xl z-[99] text-white select-none transition-all duration-75 animate-in fade-in zoom-in-95 duration-150"
+                className="absolute flex items-center gap-2 px-3 py-2 bg-black/90 backdrop-blur-md rounded-full border border-white/10 shadow-2xl z-[99] text-white select-none pointer-events-auto transition-all duration-75 animate-in fade-in zoom-in-95 duration-150"
                 style={{
                   left: `${overlay.x}%`,
                   top: `${clampedTopPx}px`,
@@ -585,12 +993,24 @@ export function VideoPlayer() {
               </div>
             );
           })}
-        </div>
+          </div>
 
-        {/* Floating Controls Overlay (visible on hover) */}
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-4 px-4 py-2 bg-black/60 backdrop-blur-md rounded-full border border-white/10 opacity-0 hover:opacity-100 transition-opacity">
-          <button className="text-white hover:text-[#00E5FF]"><Monitor className="size-4" /></button>
-          <button className="text-white hover:text-[#00E5FF]"><Maximize2 className="size-4" /></button>
+          {(["nw", "ne", "sw", "se"] as const).map((corner) => (
+            <div
+              key={corner}
+              role="separator"
+              aria-label={`Resize preview ${corner}`}
+              className={cn(
+                "absolute z-30 size-5 bg-transparent",
+                corner === "nw" && "top-0 left-0 cursor-nwse-resize",
+                corner === "ne" && "top-0 right-0 cursor-nesw-resize",
+                corner === "sw" && "bottom-0 left-0 cursor-nesw-resize",
+                corner === "se" && "bottom-0 right-0 cursor-nwse-resize",
+              )}
+              onPointerDown={(e) => startFrameResize(e, corner)}
+              onMouseDown={(e) => e.stopPropagation()}
+            />
+          ))}
         </div>
       </div>
 

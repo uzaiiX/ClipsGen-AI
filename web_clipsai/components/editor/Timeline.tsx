@@ -14,7 +14,10 @@ import {
   Type,
   Eye,
   Layers,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Music,
+  Move,
+  Maximize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,16 +30,30 @@ export function Timeline() {
     setIsPlaying,
     setCurrentTime,
     overlays,
+    textOverlays,
     selectedOverlayId,
     setSelectedOverlayId,
     updateOverlay,
-    deleteOverlay
+    deleteOverlay,
+    trim,
+    setTrim,
+    splitOverlayAtPlayhead,
+    audio,
+    previewAspectLabel,
+    requestPreviewFit,
   } = useEditorStore();
 
   const [zoomLevel, setZoomLevel] = useState(50); // pixels per second
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const duration = clip?.duration || 60; // fallback to 60 if null for testing
+  const [activeTrimAction, setActiveTrimAction] = useState<{
+    type: "trim-start" | "trim-end";
+    startX: number;
+    startTrimStart: number;
+    startTrimEnd: number;
+  } | null>(null);
+
+  const duration = clip?.duration || 60;
   const pixelsPerSecond = zoomLevel;
   const totalWidth = duration * pixelsPerSecond;
 
@@ -193,18 +210,68 @@ export function Timeline() {
     };
   }, [activeTimelineAction, pixelsPerSecond, duration, overlays, updateOverlay]);
 
+  // Trim handle drag
+  useEffect(() => {
+    if (!activeTrimAction) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const deltaX = e.clientX - activeTrimAction.startX;
+      const deltaTime = deltaX / pixelsPerSecond;
+
+      if (activeTrimAction.type === "trim-start") {
+        const newStart = Math.max(
+          0,
+          Math.min(activeTrimAction.startTrimStart + deltaTime, activeTrimAction.startTrimEnd - 0.5)
+        );
+        setTrim({ start: newStart });
+      } else {
+        const newEnd = Math.max(
+          activeTrimAction.startTrimStart + 0.5,
+          Math.min(activeTrimAction.startTrimEnd + deltaTime, duration)
+        );
+        setTrim({ end: newEnd });
+      }
+    };
+
+    const handlePointerUp = () => setActiveTrimAction(null);
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, [activeTrimAction, pixelsPerSecond, duration, setTrim]);
+
+  const visibleCaptions =
+    captions?.words.filter((w) => w.end >= trim.start && w.start <= trim.end) ?? [];
+
   return (
     <div
       className={cn(
         "shrink-0 flex flex-col bg-white border-t border-gray-200 transition-all duration-300",
-        overlays.length > 0 ? "h-[250px]" : "h-[220px]"
+        overlays.length > 0 || textOverlays.length > 0 || audio.musicTrack
+          ? "h-[280px]"
+          : "h-[220px]"
       )}
     >
       {/* ── Toolbar ────────────────────────────────────────────────────────── */}
       <div className="h-12 px-4 flex items-center justify-between border-b border-gray-100 bg-[#f8f9fa] shrink-0">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1">
-            <button className="p-1.5 text-gray-400 cursor-not-allowed hover:bg-gray-100 rounded" title="Split"><TableColumnsSplit className="size-4" /></button>
+            <button
+              onClick={() => splitOverlayAtPlayhead()}
+              disabled={!selectedOverlayId}
+              className={cn(
+                "p-1.5 rounded transition-all cursor-pointer",
+                selectedOverlayId
+                  ? "text-gray-700 hover:bg-gray-100 active:scale-95"
+                  : "text-gray-300 cursor-not-allowed"
+              )}
+              title="Split selected overlay at playhead"
+            >
+              <TableColumnsSplit className="size-4" />
+            </button>
             <button
               onClick={() => selectedOverlayId && deleteOverlay(selectedOverlayId)}
               className={cn(
@@ -218,6 +285,18 @@ export function Timeline() {
             >
               <Trash2 className="size-4" />
             </button>
+            <div className="ml-1 flex items-center gap-1.5 px-2 py-1 rounded-md text-gray-600">
+              <Move className="size-3.5 text-gray-400" />
+              <span className="text-[11px] font-semibold tabular-nums">{previewAspectLabel}</span>
+              <button
+                type="button"
+                onClick={() => requestPreviewFit()}
+                className="p-0.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-800"
+                title="Fit preview to screen"
+              >
+                <Maximize2 className="size-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -271,6 +350,13 @@ export function Timeline() {
               <Type className="size-4 text-purple-400" />
               <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Captions</span>
             </div>
+            {/* Text Label */}
+            {textOverlays.length > 0 && (
+              <div className="h-14 flex flex-col justify-center items-center gap-1 border-b border-gray-100">
+                <Type className="size-4 text-amber-400" />
+                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Text</span>
+              </div>
+            )}
             {/* Overlays Label */}
             {overlays.length > 0 && (
               <div className="h-14 flex flex-col justify-center items-center gap-1 border-b border-gray-100">
@@ -279,10 +365,17 @@ export function Timeline() {
               </div>
             )}
             {/* Video Label */}
-            <div className="h-14 flex flex-col justify-center items-center gap-1">
+            <div className="h-14 flex flex-col justify-center items-center gap-1 border-b border-gray-100">
               <Film className="size-4 text-gray-400" />
               <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Video</span>
             </div>
+            {/* Audio Label */}
+            {audio.musicTrack && (
+              <div className="h-14 flex flex-col justify-center items-center gap-1">
+                <Music className="size-4 text-violet-500" />
+                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider scale-90">Audio</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -331,7 +424,7 @@ export function Timeline() {
               {/* Captions Track */}
               <div className="h-14 relative group">
                 <div className="absolute inset-0 bg-purple-500/[0.01] group-hover:bg-purple-500/[0.03] transition-colors border-b border-gray-100" />
-                {captions?.words.map((word, i) => {
+                {visibleCaptions.map((word, i) => {
                   const isActive = currentTime >= word.start && currentTime <= word.end;
                   return (
                     <div
@@ -356,6 +449,29 @@ export function Timeline() {
                   );
                 })}
               </div>
+
+              {/* Text Track */}
+              {textOverlays.length > 0 && (
+                <div className="h-14 relative group border-b border-gray-100">
+                  <div className="absolute inset-0 bg-amber-500/[0.01] group-hover:bg-amber-500/[0.03] transition-colors" />
+                  {textOverlays.map((item) => (
+                    <div
+                      key={item.id}
+                      className="absolute top-2 bottom-2 rounded-lg bg-amber-100 border border-amber-300 flex items-center px-2 text-[10px] font-bold text-amber-900 truncate"
+                      style={{
+                        left: `${item.start * pixelsPerSecond}px`,
+                        width: `${Math.max((item.end - item.start) * pixelsPerSecond, 16)}px`,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCurrentTime(item.start);
+                      }}
+                    >
+                      {item.text}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Overlays Track */}
               {overlays.length > 0 && (
@@ -416,17 +532,88 @@ export function Timeline() {
               {/* Video Track */}
               <div className="h-14 relative group">
                 <div className="absolute inset-0 bg-gray-500/[0.01] group-hover:bg-gray-500/[0.03] transition-colors" />
+                {/* Dimmed regions outside trim */}
+                {trim.start > 0 && (
+                  <div
+                    className="absolute top-2 bottom-2 left-0 bg-gray-400/30 rounded-l-md"
+                    style={{ width: `${trim.start * pixelsPerSecond}px` }}
+                  />
+                )}
+                {trim.end < duration && (
+                  <div
+                    className="absolute top-2 bottom-2 bg-gray-400/30 rounded-r-md"
+                    style={{
+                      left: `${trim.end * pixelsPerSecond}px`,
+                      width: `${(duration - trim.end) * pixelsPerSecond}px`,
+                    }}
+                  />
+                )}
                 <div
-                  className="absolute top-2 bottom-2 rounded-md bg-gray-900 border border-gray-800 overflow-hidden flex items-center"
-                  style={{ left: 0, width: `${totalWidth}px` }}
+                  className="absolute top-2 bottom-2 rounded-md bg-gray-900 border-2 border-[#00E5FF]/60 overflow-hidden flex items-center"
+                  style={{
+                    left: `${trim.start * pixelsPerSecond}px`,
+                    width: `${(trim.end - trim.start) * pixelsPerSecond}px`,
+                  }}
                 >
-                  {Array.from({ length: Math.ceil(totalWidth / 64) }).map((_, i) => (
+                  {Array.from({ length: Math.max(1, Math.ceil((trim.end - trim.start) * pixelsPerSecond / 64)) }).map((_, i) => (
                     <div key={i} className="h-full w-16 shrink-0 border-r border-white/5 bg-white/[0.01] flex items-center justify-center opacity-40">
                       <Film className="size-4 text-gray-500" />
                     </div>
                   ))}
                 </div>
+                {/* Trim start handle */}
+                <div
+                  className="absolute top-1 bottom-1 w-2 bg-[#00E5FF] rounded cursor-ew-resize z-20 hover:scale-110 transition-transform"
+                  style={{ left: `${trim.start * pixelsPerSecond - 4}px` }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setActiveTrimAction({
+                      type: "trim-start",
+                      startX: e.clientX,
+                      startTrimStart: trim.start,
+                      startTrimEnd: trim.end,
+                    });
+                  }}
+                  title="Drag to set trim in-point"
+                />
+                {/* Trim end handle */}
+                <div
+                  className="absolute top-1 bottom-1 w-2 bg-[#00E5FF] rounded cursor-ew-resize z-20 hover:scale-110 transition-transform"
+                  style={{ left: `${trim.end * pixelsPerSecond - 4}px` }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setActiveTrimAction({
+                      type: "trim-end",
+                      startX: e.clientX,
+                      startTrimStart: trim.start,
+                      startTrimEnd: trim.end,
+                    });
+                  }}
+                  title="Drag to set trim out-point"
+                />
               </div>
+
+              {/* Audio Track — spans trimmed region, plays with video on preview */}
+              {audio.musicTrack && (
+                <div className="h-14 relative group">
+                  <div className="absolute inset-0 bg-violet-500/[0.03] group-hover:bg-violet-500/[0.06] transition-colors" />
+                  <div
+                    className="absolute top-2 bottom-2 rounded-md bg-violet-100 border border-violet-300 flex items-center px-3 gap-2 overflow-hidden"
+                    style={{
+                      left: `${trim.start * pixelsPerSecond}px`,
+                      width: `${(trim.end - trim.start) * pixelsPerSecond}px`,
+                    }}
+                  >
+                    <Music className="size-3.5 text-violet-600 shrink-0" />
+                    <span className="text-[10px] font-bold text-violet-800 truncate">
+                      {audio.musicTrack.name}
+                    </span>
+                    <span className="text-[9px] text-violet-500 ml-auto shrink-0">
+                      {Math.round(audio.musicTrack.volume * 100)}%
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Playhead */}

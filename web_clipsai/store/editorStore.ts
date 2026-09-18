@@ -1,4 +1,16 @@
 import { create } from "zustand";
+import {
+  type EditorAudio,
+  type EditorStateV1,
+  type EditorTrim,
+  type VideoOverlayText,
+  buildEditorStateV1,
+  defaultAudio,
+  defaultTrim,
+  fingerprintEditorState,
+  isEditorStateV1,
+} from "@/lib/editor-state";
+import { aspectLabel, inferClipAspect } from "@/lib/clip-aspect";
 
 export interface Word {
   word: string;
@@ -27,6 +39,8 @@ export interface Clip {
   video_filename: string;
   cropped_filename?: string;
   captions_filename?: string;
+  crop_w?: number;
+  crop_h?: number;
 }
 
 export interface CaptionStyle {
@@ -38,21 +52,28 @@ export interface CaptionStyle {
   textTransform: "uppercase" | "lowercase" | "capitalize" | "none";
   color: string;
   inactiveColor: string;
-  backgroundColor: string; // Background pill color for active word (or block for dev)
+  backgroundColor: string;
   strokeColor: string;
   strokeWidth: number;
   textShadow: string;
-  positionY: number; // percentage from top (e.g. 70 for 70%)
-  wordsPerLine: number; // 2, 3, or 4
+  positionY: number;
+  wordsPerLine: number;
   animation: "pop" | "glow" | "slide" | "none";
+  /** Highlight box corners: soft = 6px, pill = fully rounded capsule. */
+  highlightRadius: "soft" | "pill";
   isCustom?: boolean;
+}
+
+export function highlightBorderRadiusPx(style: Pick<CaptionStyle, "highlightRadius" | "backgroundColor">): string {
+  if (style.backgroundColor === "transparent") return "0px";
+  return style.highlightRadius === "pill" ? "999px" : "6px";
 }
 
 export interface UploadedAsset {
   id: string;
   name: string;
-  url: string; // ObjectURL/Base64
-  type: "image";
+  url: string;
+  type: "image" | "audio";
   size: number;
   createdAt: number;
 }
@@ -62,15 +83,15 @@ export interface VideoOverlayImage {
   assetId: string;
   name: string;
   url: string;
-  start: number; // Playback start time in seconds
-  end: number;   // Playback end time in seconds
-  x: number;     // Center X percentage (0 to 100)
-  y: number;     // Center Y percentage (0 to 100)
-  scale: number; // Scale multiplier (0.1 to 5.0)
-  rotation: number; // Rotation in degrees (0 to 360)
-  opacity: number;  // Opacity (0 to 1)
-  isFlipped: boolean; // Horizontal mirror state
-  zIndex: number; // Render depth layering
+  start: number;
+  end: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  opacity: number;
+  isFlipped: boolean;
+  zIndex: number;
 }
 
 export const PRESET_TEMPLATES: CaptionStyle[] = [
@@ -81,8 +102,8 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     fontSize: 28,
     fontWeight: "900",
     textTransform: "uppercase",
-    color: "#FFFF00", // Yellow
-    inactiveColor: "#FFFFFF", // White
+    color: "#FFFF00",
+    inactiveColor: "#FFFFFF",
     backgroundColor: "transparent",
     strokeColor: "#000000",
     strokeWidth: 2,
@@ -90,6 +111,7 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     positionY: 70,
     wordsPerLine: 2,
     animation: "pop",
+    highlightRadius: "soft",
   },
   {
     id: "neon-cyber",
@@ -98,8 +120,8 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     fontSize: 26,
     fontWeight: "700",
     textTransform: "uppercase",
-    color: "#FF007F", // Neon Pink active
-    inactiveColor: "#00E5FF", // Cyan inactive
+    color: "#FF007F",
+    inactiveColor: "#00E5FF",
     backgroundColor: "transparent",
     strokeColor: "#000000",
     strokeWidth: 1.5,
@@ -107,6 +129,7 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     positionY: 50,
     wordsPerLine: 3,
     animation: "glow",
+    highlightRadius: "soft",
   },
   {
     id: "minimal-clean",
@@ -124,6 +147,7 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     positionY: 75,
     wordsPerLine: 3,
     animation: "none",
+    highlightRadius: "soft",
   },
   {
     id: "karaoke-pop",
@@ -132,15 +156,16 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     fontSize: 24,
     fontWeight: "900",
     textTransform: "uppercase",
-    color: "#00FF00", // Bright Green active
-    inactiveColor: "#888888", // Darker text
-    backgroundColor: "rgba(255, 255, 255, 0.95)", // White rounded capsule behind active word
+    color: "#00FF00",
+    inactiveColor: "#888888",
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
     strokeColor: "transparent",
     strokeWidth: 0,
     textShadow: "none",
     positionY: 40,
     wordsPerLine: 4,
     animation: "slide",
+    highlightRadius: "soft",
   },
   {
     id: "fire-flame",
@@ -149,7 +174,7 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     fontSize: 32,
     fontWeight: "400",
     textTransform: "uppercase",
-    color: "#FF4500", // Red Orange
+    color: "#FF4500",
     inactiveColor: "#FFFFFF",
     backgroundColor: "transparent",
     strokeColor: "#000000",
@@ -158,6 +183,7 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     positionY: 65,
     wordsPerLine: 2,
     animation: "pop",
+    highlightRadius: "soft",
   },
   {
     id: "dev-terminal",
@@ -168,15 +194,24 @@ export const PRESET_TEMPLATES: CaptionStyle[] = [
     textTransform: "none",
     color: "#00FF00",
     inactiveColor: "#004D00",
-    backgroundColor: "rgba(0, 0, 0, 0.8)", // Black block backdrop for entire chunk
+    backgroundColor: "rgba(0, 0, 0, 0.8)",
     strokeColor: "transparent",
     strokeWidth: 0,
     textShadow: "none",
     positionY: 20,
     wordsPerLine: 3,
     animation: "none",
-  }
+    highlightRadius: "soft",
+  },
 ];
+
+export function normalizeCaptionStyle(style: Partial<CaptionStyle> | CaptionStyle): CaptionStyle {
+  return {
+    ...PRESET_TEMPLATES[0],
+    ...style,
+    highlightRadius: style.highlightRadius === "pill" ? "pill" : "soft",
+  };
+}
 
 export const SEED_ASSETS: UploadedAsset[] = [
   {
@@ -202,16 +237,31 @@ export const SEED_ASSETS: UploadedAsset[] = [
     type: "image",
     size: 5120,
     createdAt: Date.now(),
-  }
+  },
 ];
+
+const MAX_HISTORY = 50;
+
+type UndoableSnapshot = {
+  captions: CaptionsData | null;
+  overlays: VideoOverlayImage[];
+  textOverlays: VideoOverlayText[];
+  currentTemplateId: string | null;
+  activeStyle: CaptionStyle;
+  trim: EditorTrim;
+  audio: EditorAudio;
+  clipTitle: string;
+};
 
 const loadInitialTemplates = (): CaptionStyle[] => {
   if (typeof window === "undefined") return PRESET_TEMPLATES;
   try {
     const saved = localStorage.getItem("clipsai_custom_templates");
     if (saved) {
-      const parsed = JSON.parse(saved);
-      return [...PRESET_TEMPLATES, ...parsed];
+      const custom = (JSON.parse(saved) as CaptionStyle[]).map((t) =>
+        normalizeCaptionStyle({ ...t, isCustom: true })
+      );
+      return [...PRESET_TEMPLATES, ...custom];
     }
   } catch (e) {
     console.error("Failed to load custom templates:", e);
@@ -219,279 +269,559 @@ const loadInitialTemplates = (): CaptionStyle[] => {
   return PRESET_TEMPLATES;
 };
 
-const loadInitialUploadedAssets = (): UploadedAsset[] => {
-  if (typeof window === "undefined") return SEED_ASSETS;
-  try {
-    const saved = localStorage.getItem("clipsai_uploaded_assets");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return [...SEED_ASSETS, ...parsed];
-    }
-  } catch (e) {
-    console.error("Failed to load uploaded assets:", e);
-  }
-  return SEED_ASSETS;
-};
+const loadInitialUploadedAssets = (): UploadedAsset[] => SEED_ASSETS;
 
-const loadInitialOverlays = (): VideoOverlayImage[] => {
-  if (typeof window === "undefined") return [];
-  try {
-    const saved = localStorage.getItem("clipsai_timeline_overlays");
-    if (saved) {
-      return JSON.parse(saved);
-    }
-  } catch (e) {
-    console.error("Failed to load timeline overlays:", e);
-  }
-  return [];
-};
+const cloneSnapshot = (state: UndoableSnapshot): UndoableSnapshot =>
+  JSON.parse(JSON.stringify(state));
 
-interface EditorState {
+interface EditorState extends UndoableSnapshot {
   clip: Clip | null;
-  captions: CaptionsData | null;
   currentTime: number;
   isPlaying: boolean;
   activeTab: string;
-  
-  // Custom templates states
+  isDirty: boolean;
+  lastSavedFingerprint: string;
+  previewWidth: number;
+  previewAspectLabel: string;
+  previewFitNonce: number;
   templates: CaptionStyle[];
-  currentTemplateId: string | null;
-  activeStyle: CaptionStyle;
-
-  // Custom overlays states
   uploadedAssets: UploadedAsset[];
-  overlays: VideoOverlayImage[];
   selectedOverlayId: string | null;
+  selectedTextOverlayId: string | null;
+  historyPast: UndoableSnapshot[];
+  historyFuture: UndoableSnapshot[];
 
   setClip: (clip: Clip) => void;
-  setCaptions: (captions: CaptionsData) => void;
+  setCaptions: (captions: CaptionsData, options?: { skipPersist?: boolean }) => void;
+  setClipTitle: (title: string) => void;
+  setTrim: (trim: Partial<EditorTrim>) => void;
+  setAudio: (audio: Partial<EditorAudio>) => void;
+  setMusicTrack: (track: EditorAudio["musicTrack"]) => void;
+  setPreviewWidth: (width: number) => void;
+  setPreviewAspectLabel: (label: string) => void;
+  requestPreviewFit: () => void;
   setCurrentTime: (time: number) => void;
   setIsPlaying: (playing: boolean) => void;
   setActiveTab: (tab: string) => void;
   updateWord: (index: number, newWord: string) => void;
-  
-  // Custom templates actions
   setTemplates: (templates: CaptionStyle[]) => void;
   setActiveTemplateId: (id: string | null) => void;
   updateActiveStyle: (styleUpdates: Partial<CaptionStyle>) => void;
   loadTemplate: (id: string) => void;
   saveCustomTemplate: (name: string) => void;
   deleteCustomTemplate: (id: string) => void;
-
-  // Custom overlays actions
-  uploadAsset: (name: string, url: string, size: number) => void;
+  uploadAsset: (name: string, url: string, size: number, type?: "image" | "audio", id?: string) => UploadedAsset;
   deleteAsset: (id: string) => void;
   addOverlayToVideo: (asset: UploadedAsset) => void;
   updateOverlay: (id: string, updates: Partial<VideoOverlayImage>) => void;
   deleteOverlay: (id: string) => void;
+  splitOverlayAtPlayhead: () => void;
   setSelectedOverlayId: (id: string | null) => void;
-  
+  addTextOverlay: (text?: string) => void;
+  updateTextOverlay: (id: string, updates: Partial<VideoOverlayText>, options?: { silent?: boolean }) => void;
+  deleteTextOverlay: (id: string) => void;
+  setSelectedTextOverlayId: (id: string | null) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  getEditorStateV1: () => ReturnType<typeof buildEditorStateV1> | null;
+  hydrateFromEditorState: (state: EditorStateV1) => void;
+  markClean: () => void;
   reset: () => void;
 }
 
-export const useEditorStore = create<EditorState>((set, get) => ({
-  clip: null,
-  captions: null,
-  currentTime: 0,
-  isPlaying: false,
-  activeTab: "captions",
+const buildSessionFromState = (state: EditorState): UndoableSnapshot => ({
+  captions: state.captions,
+  overlays: state.overlays,
+  textOverlays: state.textOverlays,
+  currentTemplateId: state.currentTemplateId,
+  activeStyle: state.activeStyle,
+  trim: state.trim,
+  audio: state.audio,
+  clipTitle: state.clipTitle,
+});
 
-  // Templates
-  templates: loadInitialTemplates(),
-  currentTemplateId: "tiktok-bold", // Default preset selected initially
-  activeStyle: { ...PRESET_TEMPLATES[0] }, // Default preset style
+const takeSnapshot = (state: EditorState): UndoableSnapshot =>
+  cloneSnapshot(buildSessionFromState(state));
 
-  // Custom overlays
-  uploadedAssets: loadInitialUploadedAssets(),
-  overlays: loadInitialOverlays(),
-  selectedOverlayId: null,
-
-  setClip: (clip) => set({ clip }),
-  setCaptions: (captions) => set({ captions }),
-  setCurrentTime: (time) => set({ currentTime: time }),
-  setIsPlaying: (playing) => set({ isPlaying: playing }),
-  setActiveTab: (tab) => set({ activeTab: tab }),
-  updateWord: (index, newWord) => set((state) => {
-    if (!state.captions) return state;
-    const newWords = [...state.captions.words];
-    newWords[index] = { ...newWords[index], word: newWord };
-    return { captions: { ...state.captions, words: newWords } };
-  }),
-
-  // Templates actions
-  setTemplates: (templates) => set({ templates }),
-  setActiveTemplateId: (id) => set({ currentTemplateId: id }),
-  updateActiveStyle: (styleUpdates) => set((state) => ({
-    activeStyle: { ...state.activeStyle, ...styleUpdates }
-  })),
-  loadTemplate: (id) => {
-    const template = get().templates.find((t) => t.id === id);
-    if (template) {
-      set({
-        currentTemplateId: id,
-        activeStyle: { ...template }
-      });
-    }
-  },
-  saveCustomTemplate: (name) => {
-    const activeStyle = get().activeStyle;
-    const customId = `custom-${Date.now()}`;
-    const newTemplate: CaptionStyle = {
-      ...activeStyle,
-      id: customId,
-      name,
-      isCustom: true
-    };
-    
-    set((state) => {
-      const updatedCustom = state.templates.filter((t) => t.isCustom);
-      const newCustomList = [...updatedCustom, newTemplate];
-      
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_custom_templates", JSON.stringify(newCustomList));
-      }
-      
-      return {
-        templates: [...PRESET_TEMPLATES, ...newCustomList],
-        currentTemplateId: customId
-      };
-    });
-  },
-  deleteCustomTemplate: (id) => {
-    set((state) => {
-      const newCustomList = state.templates.filter((t) => t.isCustom && t.id !== id);
-      
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_custom_templates", JSON.stringify(newCustomList));
-      }
-      
-      let nextTemplateId = state.currentTemplateId;
-      let nextStyle = state.activeStyle;
-      if (state.currentTemplateId === id) {
-        nextTemplateId = "tiktok-bold";
-        nextStyle = { ...PRESET_TEMPLATES[0] };
-      }
-      
-      return {
-        templates: [...PRESET_TEMPLATES, ...newCustomList],
-        currentTemplateId: nextTemplateId,
-        activeStyle: nextStyle
-      };
-    });
-  },
-
-  // Custom overlays actions
-  uploadAsset: (name, url, size) => {
-    const newAsset: UploadedAsset = {
-      id: `asset-${Date.now()}`,
-      name,
-      url,
+function assetsFromState(
+  overlays: VideoOverlayImage[],
+  audio: EditorAudio
+): UploadedAsset[] {
+  const seen = new Set<string>();
+  const extra: UploadedAsset[] = [];
+  for (const overlay of overlays) {
+    if (!overlay.assetId || overlay.assetId.startsWith("seed-") || seen.has(overlay.assetId)) continue;
+    seen.add(overlay.assetId);
+    extra.push({
+      id: overlay.assetId,
+      name: overlay.name,
+      url: overlay.url,
       type: "image",
-      size,
-      createdAt: Date.now()
-    };
-    set((state) => {
-      // Exclude seed assets from standard saving to maintain clean store
-      const userUploaded = state.uploadedAssets.filter(a => !a.id.startsWith("seed-"));
-      const updatedList = [newAsset, ...userUploaded];
-      
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_uploaded_assets", JSON.stringify(updatedList));
-      }
-      return {
-        uploadedAssets: [...SEED_ASSETS, ...updatedList]
-      };
+      size: 0,
+      createdAt: Date.now(),
     });
-  },
-  deleteAsset: (id) => {
-    set((state) => {
-      const updatedList = state.uploadedAssets.filter((a) => a.id !== id && !a.id.startsWith("seed-"));
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_uploaded_assets", JSON.stringify(updatedList));
-      }
-      return {
-        uploadedAssets: [...SEED_ASSETS, ...updatedList]
-      };
+  }
+  if (audio.musicTrack && !seen.has(audio.musicTrack.assetId)) {
+    extra.push({
+      id: audio.musicTrack.assetId,
+      name: audio.musicTrack.name,
+      url: audio.musicTrack.url,
+      type: "audio",
+      size: 0,
+      createdAt: Date.now(),
     });
-  },
-  addOverlayToVideo: (asset) => {
-    const duration = get().clip?.duration || 60;
-    const playhead = get().currentTime;
-    // Overlay spans 4 seconds or up to video end boundary
-    const overlayDuration = 4;
-    const end = Math.min(playhead + overlayDuration, duration);
+  }
+  return [...SEED_ASSETS, ...extra];
+}
 
-    // Calculate dynamic next zIndex order
-    const overlays = get().overlays;
-    const maxZ = overlays.reduce((max, item) => Math.max(max, item.zIndex), 0);
+export const useEditorStore = create<EditorState>((set, get) => {
+  const syncDirty = () => {
+    const current = get().getEditorStateV1();
+    const fp = current ? fingerprintEditorState(current) : "";
+    set({ isDirty: fp !== get().lastSavedFingerprint });
+  };
 
-    const newOverlay: VideoOverlayImage = {
-      id: `overlay-${Date.now()}`,
-      assetId: asset.id,
-      name: asset.name,
-      url: asset.url,
-      start: playhead,
-      end: end,
-      x: 50, // Default center horizontal percent
-      y: 35, // Default near-top vertical percent (leaving space for bottom captions)
-      scale: 0.8, // Default nice starting scale
-      rotation: 0,
-      opacity: 1,
-      isFlipped: false,
-      zIndex: maxZ + 1
-    };
+  const commitChange = (partial: Partial<EditorState>, recordHistory = true) => {
+    if (recordHistory) {
+      const snap = takeSnapshot(get());
+      set((s) => ({
+        ...partial,
+        historyPast: [...s.historyPast, snap].slice(-MAX_HISTORY),
+        historyFuture: [],
+      }));
+    } else {
+      set(partial);
+    }
+    syncDirty();
+  };
 
-    set((state) => {
-      const updatedList = [...state.overlays, newOverlay];
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_timeline_overlays", JSON.stringify(updatedList));
-      }
-      return {
-        overlays: updatedList,
-        selectedOverlayId: newOverlay.id,
-        activeTab: "uploads"
-      };
-    });
-  },
-  updateOverlay: (id, updates) => {
-    set((state) => {
-      const updatedList = state.overlays.map((item) => {
-        if (item.id === id) {
-          return { ...item, ...updates };
-        }
-        return item;
-      });
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_timeline_overlays", JSON.stringify(updatedList));
-      }
-      return {
-        overlays: updatedList
-      };
-    });
-  },
-  deleteOverlay: (id) => {
-    set((state) => {
-      const updatedList = state.overlays.filter((item) => item.id !== id);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clipsai_timeline_overlays", JSON.stringify(updatedList));
-      }
-      return {
-        overlays: updatedList,
-        selectedOverlayId: state.selectedOverlayId === id ? null : state.selectedOverlayId
-      };
-    });
-  },
-  setSelectedOverlayId: (id) => set({ selectedOverlayId: id }),
-
-  reset: () => set({
+  return {
     clip: null,
     captions: null,
     currentTime: 0,
     isPlaying: false,
     activeTab: "captions",
+    isDirty: false,
+    lastSavedFingerprint: "",
+    previewWidth: 260,
+    previewAspectLabel: "9:16",
+    previewFitNonce: 0,
+    clipTitle: "",
+    templates: loadInitialTemplates(),
     currentTemplateId: "tiktok-bold",
     activeStyle: { ...PRESET_TEMPLATES[0] },
+    uploadedAssets: loadInitialUploadedAssets(),
     overlays: [],
-    selectedOverlayId: null
-  }),
-}));
+    textOverlays: [],
+    selectedOverlayId: null,
+    selectedTextOverlayId: null,
+    trim: { start: 0, end: 60 },
+    audio: defaultAudio(),
+    historyPast: [],
+    historyFuture: [],
+
+    setClip: (clip) => {
+      set({
+        clip,
+        clipTitle: clip.title,
+        overlays: [],
+        textOverlays: [],
+        currentTemplateId: "tiktok-bold",
+        activeStyle: { ...PRESET_TEMPLATES[0] },
+        trim: defaultTrim(clip.duration),
+        audio: defaultAudio(),
+        captions: null,
+        selectedOverlayId: null,
+        selectedTextOverlayId: null,
+        currentTime: 0,
+        isPlaying: false,
+        isDirty: false,
+        lastSavedFingerprint: "",
+        historyPast: [],
+        historyFuture: [],
+      });
+    },
+
+    setCaptions: (captions) => {
+      set({ captions });
+    },
+
+    setClipTitle: (title) => commitChange({ clipTitle: title }),
+
+    setTrim: (trim) => {
+      const state = get();
+      const duration = state.clip?.duration ?? state.trim.end;
+      const next = {
+        start: trim.start ?? state.trim.start,
+        end: trim.end ?? state.trim.end,
+      };
+      commitChange({
+        trim: {
+          start: Math.max(0, Math.min(next.start, duration)),
+          end: Math.max(next.start + 0.5, Math.min(next.end, duration)),
+        },
+      });
+    },
+
+    setAudio: (audio) =>
+      commitChange({ audio: { ...get().audio, ...audio } }),
+
+    setMusicTrack: (track) =>
+      commitChange({ audio: { ...get().audio, musicTrack: track } }),
+
+    setPreviewWidth: (width) => {
+      if (width <= 0) return;
+      set({ previewWidth: width });
+    },
+
+    setPreviewAspectLabel: (label) => {
+      if (!label || get().previewAspectLabel === label) return;
+      set({ previewAspectLabel: label });
+    },
+
+    requestPreviewFit: () => set({ previewFitNonce: get().previewFitNonce + 1 }),
+
+    setCurrentTime: (time) => {
+      const { trim } = get();
+      set({ currentTime: Math.max(trim.start, Math.min(time, trim.end)) });
+    },
+
+    setIsPlaying: (playing) => set({ isPlaying: playing }),
+    setActiveTab: (tab) => set({ activeTab: tab }),
+
+    updateWord: (index, newWord) => {
+      const state = get();
+      if (!state.captions) return;
+      const newWords = [...state.captions.words];
+      newWords[index] = { ...newWords[index], word: newWord };
+      commitChange({ captions: { ...state.captions, words: newWords } });
+    },
+
+    setTemplates: (templates) => set({ templates }),
+    setActiveTemplateId: (id) => set({ currentTemplateId: id }),
+
+    updateActiveStyle: (styleUpdates) =>
+      commitChange({ activeStyle: { ...get().activeStyle, ...styleUpdates } }),
+
+    loadTemplate: (id) => {
+      const template = get().templates.find((t) => t.id === id);
+      if (template) {
+        commitChange({
+          currentTemplateId: id,
+          activeStyle: normalizeCaptionStyle(template),
+        });
+      }
+    },
+
+    saveCustomTemplate: (name) => {
+      const activeStyle = get().activeStyle;
+      const customId = `custom-${Date.now()}`;
+      const newTemplate: CaptionStyle = { ...activeStyle, id: customId, name, isCustom: true };
+      set((state) => {
+        const updatedCustom = state.templates.filter((t) => t.isCustom);
+        const newCustomList = [...updatedCustom, newTemplate];
+        if (typeof window !== "undefined") {
+          localStorage.setItem("clipsai_custom_templates", JSON.stringify(newCustomList));
+        }
+        return {
+          templates: [...PRESET_TEMPLATES, ...newCustomList],
+          currentTemplateId: customId,
+        };
+      });
+    },
+
+    deleteCustomTemplate: (id) => {
+      set((state) => {
+        const newCustomList = state.templates.filter((t) => t.isCustom && t.id !== id);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("clipsai_custom_templates", JSON.stringify(newCustomList));
+        }
+        let nextTemplateId = state.currentTemplateId;
+        let nextStyle = state.activeStyle;
+        if (state.currentTemplateId === id) {
+          nextTemplateId = "tiktok-bold";
+          nextStyle = { ...PRESET_TEMPLATES[0] };
+        }
+        return {
+          templates: [...PRESET_TEMPLATES, ...newCustomList],
+          currentTemplateId: nextTemplateId,
+          activeStyle: nextStyle,
+        };
+      });
+    },
+
+    uploadAsset: (name, url, size, type = "image", id) => {
+      const newAsset: UploadedAsset = {
+        id: id ?? `asset-${Date.now()}`,
+        name,
+        url,
+        type,
+        size,
+        createdAt: Date.now(),
+      };
+      set((state) => {
+        const userUploaded = state.uploadedAssets.filter((a) => !a.id.startsWith("seed-"));
+        const updatedList = [newAsset, ...userUploaded.filter((a) => a.id !== newAsset.id)];
+        return { uploadedAssets: [...SEED_ASSETS, ...updatedList] };
+      });
+      return newAsset;
+    },
+
+    deleteAsset: (id) => {
+      set((state) => {
+        const updatedList = state.uploadedAssets.filter(
+          (a) => a.id !== id && !a.id.startsWith("seed-")
+        );
+        return { uploadedAssets: [...SEED_ASSETS, ...updatedList] };
+      });
+    },
+
+    addOverlayToVideo: (asset) => {
+      const state = get();
+      const duration = state.clip?.duration || 60;
+      const playhead = Math.max(state.trim.start, state.currentTime);
+      const end = Math.min(playhead + 4, state.trim.end, duration);
+      const maxZ = state.overlays.reduce((max, item) => Math.max(max, item.zIndex), 0);
+      const newOverlay: VideoOverlayImage = {
+        id: `overlay-${Date.now()}`,
+        assetId: asset.id,
+        name: asset.name,
+        url: asset.url,
+        start: playhead,
+        end,
+        x: 50,
+        y: 35,
+        scale: 0.8,
+        rotation: 0,
+        opacity: 1,
+        isFlipped: false,
+        zIndex: maxZ + 1,
+      };
+      commitChange({
+        overlays: [...state.overlays, newOverlay],
+        selectedOverlayId: newOverlay.id,
+        selectedTextOverlayId: null,
+        activeTab: "uploads",
+      });
+    },
+
+    updateOverlay: (id, updates) => {
+      commitChange({
+        overlays: get().overlays.map((item) =>
+          item.id === id ? { ...item, ...updates } : item
+        ),
+      }, false);
+    },
+
+    deleteOverlay: (id) =>
+      commitChange({
+        overlays: get().overlays.filter((item) => item.id !== id),
+        selectedOverlayId: get().selectedOverlayId === id ? null : get().selectedOverlayId,
+      }),
+
+    splitOverlayAtPlayhead: () => {
+      const state = get();
+      const id = state.selectedOverlayId;
+      if (!id) return;
+      const overlay = state.overlays.find((o) => o.id === id);
+      if (!overlay) return;
+      const t = state.currentTime;
+      if (t <= overlay.start + 0.2 || t >= overlay.end - 0.2) return;
+      const left: VideoOverlayImage = { ...overlay, end: t };
+      const right: VideoOverlayImage = {
+        ...overlay,
+        id: `overlay-${Date.now()}`,
+        start: t,
+      };
+      commitChange({
+        overlays: [
+          ...state.overlays.filter((o) => o.id !== id),
+          left,
+          right,
+        ],
+        selectedOverlayId: right.id,
+      });
+    },
+
+    setSelectedOverlayId: (id) =>
+      set({ selectedOverlayId: id, selectedTextOverlayId: id ? null : get().selectedTextOverlayId }),
+
+    addTextOverlay: (text = "Your text") => {
+      const state = get();
+      const duration = state.clip?.duration || 60;
+      const playhead = Math.max(state.trim.start, state.currentTime);
+      const end = Math.min(playhead + 4, state.trim.end, duration);
+      const maxZ = [...state.overlays, ...state.textOverlays].reduce(
+        (max, item) => Math.max(max, item.zIndex),
+        0
+      );
+      const newText: VideoOverlayText = {
+        id: `text-${Date.now()}`,
+        text,
+        fontFamily: "'Montserrat', sans-serif",
+        fontSize: 28,
+        fontWeight: "900",
+        textTransform: "uppercase",
+        color: "#FFFFFF",
+        strokeColor: "#000000",
+        strokeWidth: 2,
+        textShadow: "2px 2px 0px #000000",
+        backgroundColor: "transparent",
+        start: playhead,
+        end,
+        x: 50,
+        y: 25,
+        scale: 1,
+        rotation: 0,
+        opacity: 1,
+        zIndex: maxZ + 1,
+      };
+      commitChange({
+        textOverlays: [...state.textOverlays, newText],
+        selectedTextOverlayId: newText.id,
+        selectedOverlayId: null,
+        activeTab: "text",
+      });
+    },
+
+    updateTextOverlay: (id, updates, options) => {
+      commitChange(
+        {
+          textOverlays: get().textOverlays.map((item) =>
+            item.id === id ? { ...item, ...updates } : item
+          ),
+        },
+        !options?.silent
+      );
+    },
+
+    deleteTextOverlay: (id) =>
+      commitChange({
+        textOverlays: get().textOverlays.filter((item) => item.id !== id),
+        selectedTextOverlayId:
+          get().selectedTextOverlayId === id ? null : get().selectedTextOverlayId,
+      }),
+
+    setSelectedTextOverlayId: (id) =>
+      set({ selectedTextOverlayId: id, selectedOverlayId: id ? null : get().selectedOverlayId }),
+
+    undo: () => {
+      const state = get();
+      if (state.historyPast.length === 0) return;
+      const previous = state.historyPast[state.historyPast.length - 1];
+      const current = takeSnapshot(state);
+      set({
+        ...previous,
+        historyPast: state.historyPast.slice(0, -1),
+        historyFuture: [current, ...state.historyFuture].slice(0, MAX_HISTORY),
+      });
+      syncDirty();
+    },
+
+    redo: () => {
+      const state = get();
+      if (state.historyFuture.length === 0) return;
+      const next = state.historyFuture[0];
+      const current = takeSnapshot(state);
+      set({
+        ...next,
+        historyPast: [...state.historyPast, current].slice(-MAX_HISTORY),
+        historyFuture: state.historyFuture.slice(1),
+      });
+      syncDirty();
+    },
+
+    canUndo: () => get().historyPast.length > 0,
+    canRedo: () => get().historyFuture.length > 0,
+
+    getEditorStateV1: () => {
+      const state = get();
+      if (!state.clip) return null;
+      return buildEditorStateV1({
+        clip: state.clip,
+        captions: state.captions,
+        activeStyle: state.activeStyle,
+        templateId: state.currentTemplateId,
+        imageOverlays: state.overlays,
+        textOverlays: state.textOverlays,
+        trim: state.trim,
+        metadata: {
+          title: state.clipTitle,
+          previewWidth: state.previewWidth,
+          aspectRatio: aspectLabel(inferClipAspect(state.clip)),
+        },
+        audio: state.audio,
+      });
+    },
+
+    hydrateFromEditorState: (state) => {
+      if (!isEditorStateV1(state)) return;
+      const clip = get().clip;
+      const words = state.captions?.words ?? [];
+      const captions: CaptionsData | null =
+        words.length > 0
+          ? {
+              clip_title: state.metadata?.title ?? clip?.title ?? "",
+              clip_start: 0,
+              clip_end: clip?.duration ?? 0,
+              clip_duration: clip?.duration ?? 0,
+              word_count: words.length,
+              words,
+            }
+          : get().captions;
+      const overlays = state.overlays?.images ?? [];
+      const textOverlays = state.overlays?.texts ?? [];
+      const audio = state.audio ?? defaultAudio();
+      const style = normalizeCaptionStyle(state.captions?.style ?? PRESET_TEMPLATES[0]);
+      set({
+        captions,
+        overlays,
+        textOverlays,
+        currentTemplateId: state.captions?.templateId ?? style.id ?? "tiktok-bold",
+        activeStyle: style,
+        trim: state.trim ?? defaultTrim(clip?.duration ?? 60),
+        audio,
+        clipTitle: state.metadata?.title ?? clip?.title ?? "",
+        uploadedAssets: assetsFromState(overlays, audio),
+        selectedOverlayId: null,
+        selectedTextOverlayId: null,
+        historyPast: [],
+        historyFuture: [],
+        lastSavedFingerprint: fingerprintEditorState(state),
+        isDirty: false,
+      });
+    },
+
+    markClean: () => {
+      const current = get().getEditorStateV1();
+      set({
+        isDirty: false,
+        lastSavedFingerprint: current ? fingerprintEditorState(current) : "",
+      });
+    },
+
+    reset: () =>
+      set({
+        clip: null,
+        captions: null,
+        clipTitle: "",
+        currentTime: 0,
+        isPlaying: false,
+        activeTab: "captions",
+        isDirty: false,
+        lastSavedFingerprint: "",
+        currentTemplateId: "tiktok-bold",
+        activeStyle: { ...PRESET_TEMPLATES[0] },
+        overlays: [],
+        textOverlays: [],
+        selectedOverlayId: null,
+        selectedTextOverlayId: null,
+        trim: { start: 0, end: 60 },
+        audio: defaultAudio(),
+        historyPast: [],
+        historyFuture: [],
+      }),
+  };
+});

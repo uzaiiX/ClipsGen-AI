@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -143,6 +144,16 @@ class Clip(Base):
     crop_method = Column(String(50), nullable=True)
     crop_w = Column(Integer, nullable=True)
     crop_h = Column(Integer, nullable=True)
+
+    # ── Editor persist + render ───────────────────────────────────────────────
+    editor_state = Column(JSONB, nullable=True)
+    editor_updated_at = Column(DateTime(timezone=True), nullable=True)
+    rendered_filename = Column(String(500), nullable=True)
+    rendered_path = Column(String(1000), nullable=True)
+    export_status = Column(String(50), nullable=False, default="idle")
+    export_progress = Column(Integer, default=0)
+    export_error = Column(Text, nullable=True)
+    export_task_id = Column(String(255), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

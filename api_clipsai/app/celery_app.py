@@ -6,7 +6,7 @@ celery_app = Celery(
     "clipsai",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["app.tasks.pipeline"],
+    include=["app.tasks.pipeline", "app.tasks.render"],
 )
 
 celery_app.conf.update(

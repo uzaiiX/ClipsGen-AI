@@ -110,15 +110,20 @@ def process_youtube_pipeline(self, job_id: str, youtube_url: str, aspect_ratio: 
         
         # ── Step 2: Handle Captions / Transcription ──────────────────────────
         flow = "audio"
+        transcript_data = None
         if has_captions:
-            flow = "captions"
             _db_update(db, job_id, current_step="downloading_captions", progress=5)
             _publish(job_id, "downloading_captions", 5, f"Fetching {caption_lang} captions from YouTube…")
-            
-            vtt_path = youtube_svc.download_captions(youtube_url, job_id, caption_lang)
-            transcript_data = youtube_svc.parse_vtt_to_transcript(vtt_path, info["duration"])
-            
-            # Save transcript.json
+            try:
+                vtt_path = youtube_svc.download_captions(youtube_url, job_id, caption_lang)
+                parsed = youtube_svc.parse_vtt_to_transcript(vtt_path, info["duration"])
+                if parsed.get("word_count", 0) > 0:
+                    flow = "captions"
+                    transcript_data = parsed
+            except Exception:
+                transcript_data = None
+
+        if flow == "captions" and transcript_data:
             transcript_path = job_manager.transcript_path(job_id)
             with open(transcript_path, "w", encoding="utf-8") as f:
                 json.dump(transcript_data, f, indent=2, ensure_ascii=False)
@@ -245,6 +250,9 @@ def process_youtube_pipeline(self, job_id: str, youtube_url: str, aspect_ratio: 
             )
             db.add(db_clip)
 
+        from app.services import storage as r2
+        r2.sync_job_outputs(job_id, job_manager.job_dir(job_id))
+
         _db_update(
             db, job_id, status="completed", current_step=None, progress=100,
             clips_count=len(exported), completed_at=datetime.now(timezone.utc),
@@ -270,13 +278,14 @@ def process_youtube_pipeline(self, job_id: str, youtube_url: str, aspect_ratio: 
             if db_job:
                 db_job.status = "failed"
                 db_job.current_step = None
-                db_job.error = str(exc)[:2000]
+                db_job.error = youtube_svc.friendly_youtube_error(exc)[:2000]
                 db_job.updated_at = datetime.now(timezone.utc)
                 db.commit()
         except Exception:
             pass
-        _publish(job_id, "failed", 0, f"Processing failed: {str(exc)[:200]}", status="failed")
-        job_manager.set_error(job_id, str(exc))
+        fail_msg = youtube_svc.friendly_youtube_error(exc)
+        _publish(job_id, "failed", 0, f"Processing failed: {fail_msg[:200]}", status="failed")
+        job_manager.set_error(job_id, fail_msg)
         raise
     finally:
         db.close()
@@ -436,6 +445,9 @@ def process_video_pipeline(self, job_id: str, aspect_ratio: str = "9:16", langua
                 crop_h=crop.get("crop_h"),
             )
             db.add(db_clip)
+
+        from app.services import storage as r2
+        r2.sync_job_outputs(job_id, job_manager.job_dir(job_id))
 
         _db_update(
             db, job_id,
