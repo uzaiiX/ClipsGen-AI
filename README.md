@@ -600,7 +600,9 @@ Frontend: `NEXT_PUBLIC_API_URL`.
 
 ### 13.1 Prerequisites
 
-Python 3.11+, Node 20+, PostgreSQL, Redis, FFmpeg on `PATH`.
+**Host workflow:** Python 3.11+, Node 20+, PostgreSQL, Redis, FFmpeg on `PATH`.
+
+**Docker backend (recommended on a new PC):** Docker Desktop (or Engine + Compose v2) and Node 20+. Postgres, Redis, FFmpeg, YOLO, and Python deps run in containers. Next.js still runs on the host.
 
 ### 13.2 Database
 
@@ -639,6 +641,35 @@ npm run dev
 ```
 
 Open http://localhost:3000 — API http://localhost:8000.
+
+### 13.5 Docker backend (other PCs / no Homebrew stack)
+
+This does **not** replace the host venv workflow. Compose overrides `DATABASE_URL` and `REDIS_URL` so [api_clipsai/.env](api_clipsai/.env) can keep `localhost` for non-Docker runs. Postgres and Redis are **not** published on 5432/6379 (no clash with Homebrew). The API is `localhost:8000`. Cropping uses `YOLO_DEVICE=cpu`.
+
+```bash
+# 1. Secrets (never committed)
+cp api_clipsai/.env.example api_clipsai/.env
+# fill OPENROUTER_API_KEY, ASSEMBLYAI_API_KEY, JWT_SECRET, YOUTUBE_API_KEY, …
+
+# 2. Backend: Postgres + Redis + API + Celery
+docker compose up --build
+# first build downloads Torch/YOLO — several minutes and a few GB
+
+# 3. Frontend (host)
+cd web_clipsai && npm install && npm run dev
+```
+
+Open http://localhost:3000. Stop a host `fastapi run` / Celery process if port 8000 is already taken.
+
+Useful:
+
+```bash
+docker compose logs -f api worker
+docker compose down          # keep volumes
+docker compose down -v       # wipe Docker Postgres/Redis/YOLO cache
+```
+
+Job files persist in `api_clipsai/uploads/` on the host. Alembic runs automatically when the API container starts (`RUN_MIGRATIONS=1`).
 
 ---
 

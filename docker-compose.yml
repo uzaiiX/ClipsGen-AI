@@ -1,0 +1,117 @@
+# Backend stack for local / other PCs.
+# Next.js stays on the host: cd web_clipsai && npm run dev
+#
+# Postgres and Redis are internal-only so they do not clash with Homebrew
+# services on 5432 / 6379. The API is published on localhost:8000.
+
+name: clipsai
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clipsai
+      POSTGRES_PASSWORD: clipsai
+      POSTGRES_DB: clipsai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clipsai -d clipsai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - clipsai
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - clipsai
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: clipsai-api:local
+    restart: unless-stopped
+    env_file:
+      - api_clipsai/.env
+    environment:
+      DATABASE_URL: postgresql://clipsai:clipsai@postgres:5432/clipsai
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_DIR: uploads
+      YOLO_DEVICE: cpu
+      FRONTEND_URL: http://localhost:3000
+      GOOGLE_REDIRECT_URI: http://localhost:8000/auth/google/callback
+      RUN_MIGRATIONS: "1"
+    volumes:
+      - ./api_clipsai/uploads:/app/uploads
+      - model_cache:/root/.cache
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    networks:
+      - clipsai
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: clipsai-api:local
+    restart: unless-stopped
+    env_file:
+      - api_clipsai/.env
+    environment:
+      DATABASE_URL: postgresql://clipsai:clipsai@postgres:5432/clipsai
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_DIR: uploads
+      YOLO_DEVICE: cpu
+      FRONTEND_URL: http://localhost:3000
+      RUN_MIGRATIONS: "0"
+    volumes:
+      - ./api_clipsai/uploads:/app/uploads
+      - model_cache:/root/.cache
+    command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "-P", "solo"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - clipsai
+
+volumes:
+  pgdata:
+  redisdata:
+  model_cache:
+
+networks:
+  clipsai:
+    driver: bridge

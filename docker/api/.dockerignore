@@ -1,0 +1,19 @@
+# Used when the build context is api_clipsai/.
+# docker-compose.yml builds from the repo root; see the root .dockerignore.
+
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.env
+.env.*
+!.env.example
+uploads
+output
+*.pt
+*.onnx
+*.mp4
+*.log
